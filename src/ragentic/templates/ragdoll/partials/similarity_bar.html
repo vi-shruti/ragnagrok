@@ -1,0 +1,146 @@
+<!-- templates/rag/partials/similarity_bar.html - Similarity score visualization -->
+<div class="similarity-bar-container">
+  <div class="similarity-info">
+    <div class="similarity-score">
+      <span class="score-value">{{ similarity_score|floatformat:3 }}</span>
+      <span class="score-label">similarity</span>
+    </div>
+    
+    <div class="similarity-visual">
+      <md-linear-progress 
+        value="{{ similarity_score }}" 
+        max="1.0"
+        class="similarity-progress"
+        style="--md-linear-progress-active-indicator-color: var(--similarity-color, var(--md-sys-color-primary));">
+      </md-linear-progress>
+      
+      <div class="similarity-labels">
+        <span class="label-min">0.0</span>
+        <span class="label-max">1.0</span>
+      </div>
+    </div>
+    
+    <div class="similarity-badge">
+      {% if similarity_score >= 0.8 %}
+        <md-assist-chip class="similarity-excellent">
+          <span slot="icon" class="material-symbols-outlined">stars</span>
+          Excellent Match
+        </md-assist-chip>
+      {% elif similarity_score >= 0.6 %}
+        <md-assist-chip class="similarity-good">
+          <span slot="icon" class="material-symbols-outlined">check_circle</span>
+          Good Match
+        </md-assist-chip>
+      {% elif similarity_score >= 0.4 %}
+        <md-assist-chip class="similarity-fair">
+          <span slot="icon" class="material-symbols-outlined">info</span>
+          Fair Match
+        </md-assist-chip>
+      {% else %}
+        <md-assist-chip class="similarity-poor">
+          <span slot="icon" class="material-symbols-outlined">warning</span>
+          Poor Match
+        </md-assist-chip>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<style>
+.similarity-bar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.similarity-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.similarity-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 60px;
+}
+
+.score-value {
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.score-label {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.similarity-visual {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.similarity-progress {
+  --md-linear-progress-track-color: var(--md-sys-color-surface-variant);
+  --md-linear-progress-track-height: 8px;
+}
+
+.similarity-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.similarity-badge {
+  display: flex;
+  align-items: center;
+}
+
+/* Similarity level styling */
+.similarity-excellent {
+  --md-assist-chip-container-color: var(--md-sys-color-tertiary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+  --similarity-color: var(--md-sys-color-tertiary);
+}
+
+.similarity-good {
+  --md-assist-chip-container-color: var(--md-sys-color-primary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-primary-container);
+  --similarity-color: var(--md-sys-color-primary);
+}
+
+.similarity-fair {
+  --md-assist-chip-container-color: var(--md-sys-color-secondary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-secondary-container);
+  --similarity-color: var(--md-sys-color-secondary);
+}
+
+.similarity-poor {
+  --md-assist-chip-container-color: var(--md-sys-color-error-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-error-container);
+  --similarity-color: var(--md-sys-color-error);
+}
+
+/* Responsive design */
+@media (max-width: 480px) {
+  .similarity-info {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  
+  .similarity-score {
+    align-self: center;
+  }
+}
+</style>

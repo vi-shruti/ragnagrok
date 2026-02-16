@@ -1,0 +1,322 @@
+<!-- templates/rag/partials/job_started.html - Job started notification -->
+<md-elevated-card class="job-status running">
+  <div class="status-content">
+    <div class="status-header">
+      <div class="status-icon">
+        <md-circular-progress indeterminate four-color class="job-progress"></md-circular-progress>
+      </div>
+      <div class="status-info">
+        <h3 class="status-title">Job Started</h3>
+        <p class="status-message">Your request is being processed</p>
+      </div>
+    </div>
+
+    <div class="job-details">
+      <div class="job-info">
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">fingerprint</span>
+          Job ID: {{ job.job_id|slice:":8" }}
+        </md-assist-chip>
+        
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">category</span>
+          {{ job.job_type|title }}
+        </md-assist-chip>
+        
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">schedule</span>
+          Started {{ job.started_at|timesince }} ago
+        </md-assist-chip>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-header">
+          <span class="progress-label">Processing...</span>
+          <span class="progress-percentage">{{ job.progress_percentage|default:0|floatformat:1 }}%</span>
+        </div>
+        
+        <md-linear-progress 
+          value="{{ job.progress_percentage|default:0 }}" 
+          max="100"
+          class="job-linear-progress">
+        </md-linear-progress>
+        
+        {% if job.processed_items or job.total_items %}
+        <div class="progress-details">
+          <span class="items-count">
+            {{ job.processed_items|default:0 }} of {{ job.total_items|default:0 }} items
+          </span>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if job.current_task %}
+      <div class="current-task">
+        <div class="task-header">
+          <span class="material-symbols-outlined">play_circle</span>
+          <span class="task-label">Current Task</span>
+        </div>
+        <div class="task-description">{{ job.current_task }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="job-actions">
+      <md-outlined-button onclick="refreshJobStatus('{{ job.job_id }}')">
+        <span slot="icon" class="material-symbols-outlined">refresh</span>
+        Refresh Status
+      </md-outlined-button>
+      
+      <md-text-button onclick="viewJobLogs('{{ job.job_id }}')">
+        <span slot="icon" class="material-symbols-outlined">description</span>
+        View Logs
+      </md-text-button>
+      
+      {% if job.can_cancel %}
+      <md-text-button onclick="cancelJob('{{ job.job_id }}')" class="cancel-button">
+        <span slot="icon" class="material-symbols-outlined">stop</span>
+        Cancel
+      </md-text-button>
+      {% endif %}
+    </div>
+  </div>
+</md-elevated-card>
+
+<style>
+.job-status.running {
+  --md-elevated-card-container-color: var(--md-sys-color-primary-container);
+  border: 1px solid var(--md-sys-color-primary);
+}
+
+.status-content {
+  padding: 20px;
+}
+
+.status-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.job-progress {
+  --md-circular-progress-size: 40px;
+  --md-circular-progress-active-indicator-color: var(--md-sys-color-primary);
+}
+
+.status-info {
+  flex: 1;
+}
+
+.status-title {
+  margin: 0 0 4px 0;
+  color: var(--md-sys-color-on-primary-container);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.status-message {
+  margin: 0;
+  color: var(--md-sys-color-on-primary-container);
+  opacity: 0.8;
+}
+
+.job-details {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.job-info {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.progress-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.progress-label {
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 500;
+}
+
+.progress-percentage {
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.job-linear-progress {
+  --md-linear-progress-track-color: var(--md-sys-color-primary-container);
+  --md-linear-progress-active-indicator-color: var(--md-sys-color-primary);
+  --md-linear-progress-track-height: 8px;
+}
+
+.progress-details {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.items-count {
+  color: var(--md-sys-color-on-primary-container);
+  opacity: 0.8;
+  font-size: 0.85rem;
+}
+
+.current-task {
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.task-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--md-sys-color-primary);
+  font-weight: 500;
+}
+
+.task-description {
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.job-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cancel-button {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-icon-color: var(--md-sys-color-error);
+}
+
+@media (max-width: 768px) {
+  .status-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  
+  .job-actions {
+    flex-direction: column;
+  }
+  
+  .progress-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+</style>
+
+<script>
+function refreshJobStatus(jobId) {
+  // Refresh the job status
+  htmx.ajax('GET', `/rag/jobs/${jobId}/status/`, {
+    target: '.job-status',
+    swap: 'outerHTML'
+  });
+}
+
+function viewJobLogs(jobId) {
+  // Open job logs in new window
+  window.open(`/rag/jobs/${jobId}/logs/`, '_blank');
+}
+
+function cancelJob(jobId) {
+  if (confirm('Are you sure you want to cancel this job? This action cannot be undone.')) {
+    fetch(`/rag/jobs/${jobId}/cancel/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        showToast('Job cancellation requested', 'success');
+        // Refresh status after a short delay
+        setTimeout(() => refreshJobStatus(jobId), 1000);
+      } else {
+        showToast('Failed to cancel job', 'error');
+      }
+    })
+    .catch(error => {
+      console.error('Cancel job error:', error);
+      showToast('Failed to cancel job', 'error');
+    });
+  }
+}
+
+function showToast(message, type) {
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+
+// Auto-refresh job status every 2 seconds
+let refreshInterval;
+
+function startAutoRefresh(jobId) {
+  refreshInterval = setInterval(() => {
+    refreshJobStatus(jobId);
+  }, 2000);
+}
+
+function stopAutoRefresh() {
+  if (refreshInterval) {
+    clearInterval(refreshInterval);
+  }
+}
+
+// Start auto-refresh when page loads
+document.addEventListener('DOMContentLoaded', function() {
+  const jobCard = document.querySelector('.job-status.running');
+  if (jobCard) {
+    const jobId = '{{ job.job_id }}';
+    startAutoRefresh(jobId);
+  }
+});
+
+// Stop auto-refresh when page unloads
+window.addEventListener('beforeunload', stopAutoRefresh);
+</script>

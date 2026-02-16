@@ -1,0 +1,334 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Document Ingestion - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+    <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">upload</i>
+    Document Ingestion
+</h1>
+
+<div class="mdc-card mdc-card--outlined">
+    <div class="mdc-card__content">
+        <div class="mdc-typography--body1" style="margin-bottom: 24px; color: rgba(0,0,0,0.7);">
+            Configure and start the document ingestion process for OpenShift documentation.
+        </div>
+        
+        <form method="post" id="ingestionForm">
+            {% csrf_token %}
+            
+            <!-- Repository Path -->
+            <div class="mdc-text-field mdc-text-field--outlined" style="width: 100%; margin-bottom: 24px;">
+                <input class="mdc-text-field__input" 
+                       type="text" 
+                       name="repo_path" 
+                       id="repoPath"
+                       value="/path/to/openshift-docs"
+                       required>
+                <div class="mdc-notched-outline">
+                    <div class="mdc-notched-outline__leading"></div>
+                    <div class="mdc-notched-outline__notch">
+                        <label for="repoPath" class="mdc-floating-label">Repository Path</label>
+                    </div>
+                    <div class="mdc-notched-outline__trailing"></div>
+                </div>
+            </div>
+            
+            <div class="mdc-text-field-helper-line">
+                <div class="mdc-text-field-helper-text">
+                    Full path to the OpenShift documentation repository directory
+                </div>
+            </div>
+            
+            <!-- File Patterns -->
+            <div style="margin-bottom: 24px;">
+                <h3 class="mdc-typography--headline6" style="margin: 0 0 16px 0;">
+                    <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">filter_list</i>
+                    File Patterns
+                </h3>
+                
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="welcome/**/*.adoc" 
+                                       class="mdc-checkbox__native-control" checked>
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Welcome & Getting Started</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="architecture/**/*.adoc" 
+                                       class="mdc-checkbox__native-control" checked>
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Architecture</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="installing/**/*.adoc" 
+                                       class="mdc-checkbox__native-control" checked>
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Installation</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="operators/**/*.adoc" 
+                                       class="mdc-checkbox__native-control">
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Operators</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="networking/**/*.adoc" 
+                                       class="mdc-checkbox__native-control">
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Networking</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="storage/**/*.adoc" 
+                                       class="mdc-checkbox__native-control">
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Storage</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="security/**/*.adoc" 
+                                       class="mdc-checkbox__native-control">
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Security</label>
+                        </div>
+                    </label>
+                    
+                    <label class="mdc-checkbox-wrapper">
+                        <div class="mdc-form-field">
+                            <div class="mdc-checkbox">
+                                <input type="checkbox" name="patterns" value="observability/**/*.adoc" 
+                                       class="mdc-checkbox__native-control">
+                                <div class="mdc-checkbox__background">
+                                    <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
+                                        <path class="mdc-checkbox__checkmark-path" fill="none" d="M1.73,12.91 8.1,19.28 22.79,4.59"/>
+                                    </svg>
+                                    <div class="mdc-checkbox__mixedmark"></div>
+                                </div>
+                                <div class="mdc-checkbox__ripple"></div>
+                            </div>
+                            <label class="mdc-typography--body2">Observability</label>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            
+            <!-- Warning Card -->
+            <div class="mdc-card mdc-card--outlined" style="background-color: #fff3e0; border-color: #ffcc02; margin-bottom: 24px;">
+                <div class="mdc-card__content">
+                    <div style="display: flex; align-items: start;">
+                        <i class="material-icons" style="color: #f57c00; margin-right: 12px;">warning</i>
+                        <div>
+                            <div class="mdc-typography--subtitle2" style="color: #e65100; margin-bottom: 8px;">
+                                Important Notes
+                            </div>
+                            <ul class="mdc-typography--body2" style="color: #bf360c; margin: 0; padding-left: 20px;">
+                                <li>This process may take several minutes depending on the number of files</li>
+                                <li>Existing documents will be updated with new content</li>
+                                <li>The ingestion will run in the background using Celery</li>
+                                <li>You can monitor progress in the job status dialog</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="mdc-card__actions" style="padding: 0;">
+                <div class="mdc-card__action-buttons">
+                    <button type="submit" class="mdc-button mdc-button--raised">
+                        <span class="mdc-button__label">
+                            <i class="material-icons mdc-button__icon">upload</i>
+                            Start Ingestion
+                        </span>
+                    </button>
+                    
+                    <a href="{% url 'rag:dashboard' %}" class="mdc-button mdc-button--outlined">
+                        <span class="mdc-button__label">
+                            <i class="material-icons mdc-button__icon">cancel</i>
+                            Cancel
+                        </span>
+                    </a>
+                    
+                    <button type="button" class="mdc-button mdc-button--outlined" onclick="selectAllPatterns()">
+                        <span class="mdc-button__label">
+                            <i class="material-icons mdc-button__icon">select_all</i>
+                            Select All
+                        </span>
+                    </button>
+                    
+                    <button type="button" class="mdc-button mdc-button--outlined" onclick="clearAllPatterns()">
+                        <span class="mdc-button__label">
+                            <i class="material-icons mdc-button__icon">clear</i>
+                            Clear All
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function selectAllPatterns() {
+        document.querySelectorAll('input[name="patterns"]').forEach(checkbox => {
+            checkbox.checked = true;
+            if (checkbox.MDCCheckbox) {
+                checkbox.MDCCheckbox.checked = true;
+            }
+        });
+    }
+    
+    function clearAllPatterns() {
+        document.querySelectorAll('input[name="patterns"]').forEach(checkbox => {
+            checkbox.checked = false;
+            if (checkbox.MDCCheckbox) {
+                checkbox.MDCCheckbox.checked = false;
+            }
+        });
+    }
+    
+    // Handle form submission with HTMX-like behavior
+    document.getElementById('ingestionForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        if (confirm('This will start document ingestion. Continue?')) {
+            const formData = new FormData(this);
+            
+            fetch('{% url "rag:start_ingestion" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCsrfToken(),
+                    'HX-Request': 'true'
+                }
+            })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('jobStatusContent').innerHTML = html;
+                dialog.open();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to start ingestion. Please try again.');
+            });
+        }
+    });
+    
+    // Initialize Material Design components
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize text fields
+        const textFields = document.querySelectorAll('.mdc-text-field');
+        textFields.forEach(textField => {
+            mdc.textField.MDCTextField.attachTo(textField);
+        });
+        
+        // Initialize checkboxes
+        const checkboxes = document.querySelectorAll('.mdc-checkbox');
+        checkboxes.forEach(checkbox => {
+            const mdcCheckbox = mdc.checkbox.MDCCheckbox.attachTo(checkbox);
+            checkbox.MDCCheckbox = mdcCheckbox;
+        });
+        
+        // Initialize form fields
+        const formFields = document.querySelectorAll('.mdc-form-field');
+        formFields.forEach(formField => {
+            mdc.formField.MDCFormField.attachTo(formField);
+        });
+    });
+</script>
+
+<style>
+    .mdc-checkbox-wrapper {
+        display: block;
+        margin-bottom: 8px;
+    }
+    
+    .mdc-form-field {
+        display: flex;
+        align-items: center;
+    }
+    
+    .mdc-form-field label {
+        margin-left: 8px;
+        cursor: pointer;
+    }
+</style>
+{% endblock %}

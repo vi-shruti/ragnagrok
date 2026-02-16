@@ -1,0 +1,255 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}{{ source.file_name }} - Document Details{% endblock %}
+
+{% block main %}
+<div style="display: flex; align-items: center; margin-bottom: 24px;">
+    <a href="{% url 'rag:document_browser' %}" class="mdc-button mdc-button--outlined" style="margin-right: 16px;">
+        <span class="mdc-button__label">
+            <i class="material-icons mdc-button__icon">arrow_back</i>
+            Back to Browser
+        </span>
+    </a>
+    
+    <h1 class="page-title" style="margin: 0; flex: 1;">
+        <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">description</i>
+        Document Details
+    </h1>
+</div>
+
+<!-- Document Information -->
+<div class="mdc-card mdc-card--outlined" style="margin-bottom: 24px;">
+    <div class="mdc-card__content">
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
+            <div style="flex: 1;">
+                <h2 class="mdc-typography--headline5" style="margin: 0 0 8px 0;">
+                    {{ source.file_name }}
+                </h2>
+                <div class="mdc-typography--body2" style="color: rgba(0,0,0,0.6);">
+                    {{ source.file_path }}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Metadata -->
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+            <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(25, 118, 210, 0.1);">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">category</i>
+                    {{ source.product_type }}
+                </div>
+            </div>
+            
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">label</i>
+                    {{ source.content_type }}
+                </div>
+            </div>
+            
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">schedule</i>
+                    {{ source.last_modified|date:"M d, Y H:i" }}
+                </div>
+            </div>
+            
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">storage</i>
+                    {{ source.file_size|filesizeformat }}
+                </div>
+            </div>
+            
+            {% if source.git_commit_hash %}
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">commit</i>
+                    {{ source.git_commit_hash|truncatechars:12 }}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Statistics -->
+        <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 16px;">
+            <div class="mdc-card stats-card">
+                <div class="mdc-card__content">
+                    <h4 class="mdc-typography--headline6" style="margin: 0 0 4px 0; color: #1976d2;">
+                        <i class="material-icons" style="font-size: 18px; vertical-align: middle; margin-right: 4px;">article</i>
+                        Sections
+                    </h4>
+                    <div class="mdc-typography--headline6" style="margin: 0;">{{ sections.count }}</div>
+                </div>
+            </div>
+            
+            <div class="mdc-card stats-card">
+                <div class="mdc-card__content">
+                    <h4 class="mdc-typography--headline6" style="margin: 0 0 4px 0; color: #388e3c;">
+                        <i class="material-icons" style="font-size: 18px; vertical-align: middle; margin-right: 4px;">psychology</i>
+                        Embeddings
+                    </h4>
+                    <div class="mdc-typography--headline6" style="margin: 0;">{{ sections_with_embeddings }}</div>
+                </div>
+            </div>
+        </div>
+        
+        {% if sections_with_embeddings and sections.count %}
+        <div style="margin-top: 16px;">
+            <div class="mdc-typography--body2" style="margin-bottom: 8px; color: rgba(0,0,0,0.6);">
+                Embedding Coverage: {{ sections_with_embeddings }}/{{ sections.count }} 
+                ({{ sections_with_embeddings|mul:100|div:sections.count|floatformat:1 }}%)
+            </div>
+            <div class="mdc-linear-progress" role="progressbar" 
+                 aria-valuemin="0" aria-valuemax="100" 
+                 aria-valuenow="{{ sections_with_embeddings|mul:100|div:sections.count|floatformat:0 }}">
+                <div class="mdc-linear-progress__buffer"></div>
+                <div class="mdc-linear-progress__bar mdc-linear-progress__primary-bar">
+                    <span class="mdc-linear-progress__bar-inner" 
+                          style="transform: scaleX({{ sections_with_embeddings|mul:1.0|div:sections.count }});"></span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Document Sections -->
+<div class="mdc-card mdc-card--outlined">
+    <div class="mdc-card__content">
+        <h2 class="section-title">
+            <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">format_list_bulleted</i>
+            Document Sections
+        </h2>
+        
+        {% if sections %}
+        <div class="mdc-data-table">
+            <div class="mdc-data-table__table-container">
+                <table class="mdc-data-table__table">
+                    <thead>
+                        <tr class="mdc-data-table__header-row">
+                            <th class="mdc-data-table__header-cell mdc-data-table__header-cell--numeric" role="columnheader" scope="col">
+                                #
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Title
+                            </th>
+                            <th class="mdc-data-table__header-cell mdc-data-table__header-cell--numeric" role="columnheader" scope="col">
+                                Level
+                            </th>
+                            <th class="mdc-data-table__header-cell mdc-data-table__header-cell--numeric" role="columnheader" scope="col">
+                                Words
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Embedding
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="mdc-data-table__content">
+                        {% for section in sections %}
+                        <tr class="mdc-data-table__row">
+                            <td class="mdc-data-table__cell mdc-data-table__cell--numeric">
+                                {{ section.section_order|add:1 }}
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                <div>
+                                    <div class="mdc-typography--subtitle2" style="margin-bottom: 4px;">
+                                        {{ section.title|truncatechars:60 }}
+                                    </div>
+                                    {% if section.anchor %}
+                                    <div class="mdc-typography--caption" style="color: rgba(0,0,0,0.6);">
+                                        ID: {{ section.anchor }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell mdc-data-table__cell--numeric">
+                                <div class="mdc-chip">
+                                    <div class="mdc-chip__text">H{{ section.heading_level }}</div>
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell mdc-data-table__cell--numeric">
+                                {{ section.word_count }}
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                {% if section.embedding %}
+                                <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(76, 175, 80, 0.1);">
+                                    <div class="mdc-chip__text">
+                                        <i class="material-icons" style="font-size: 14px; margin-right: 4px;">check</i>
+                                        Generated
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div class="mdc-chip" style="background-color: rgba(255, 193, 7, 0.1);">
+                                    <div class="mdc-chip__text">
+                                        <i class="material-icons" style="font-size: 14px; margin-right: 4px;">pending</i>
+                                        Missing
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                <button class="mdc-button mdc-button--outlined mdc-button--dense" 
+                                        onclick="toggleSectionContent({{ forloop.counter }})">
+                                    <span class="mdc-button__label">
+                                        <i class="material-icons mdc-button__icon">visibility</i>
+                                        View
+                                    </span>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr id="section-content-{{ forloop.counter }}" style="display: none;">
+                            <td colspan="6" class="mdc-data-table__cell">
+                                <div class="mdc-card mdc-card--outlined" style="margin: 8px; background-color: #fafafa;">
+                                    <div class="mdc-card__content">
+                                        <div class="mdc-typography--body2" style="white-space: pre-wrap; font-family: monospace; max-height: 300px; overflow-y: auto;">{{ section.content }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 32px; color: rgba(0,0,0,0.6);">
+            <i class="material-icons" style="font-size: 48px; margin-bottom: 16px; color: rgba(0,0,0,0.3);">article</i>
+            <br>
+            No sections found in this document
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    function toggleSectionContent(index) {
+        const contentRow = document.getElementById(`section-content-${index}`);
+        if (contentRow.style.display === 'none') {
+            contentRow.style.display = 'table-row';
+        } else {
+            contentRow.style.display = 'none';
+        }
+    }
+    
+    // Initialize Material Design components
+    document.addEventListener('DOMContentLoaded', function() {
+        const dataTable = document.querySelector('.mdc-data-table');
+        if (dataTable) {
+            mdc.dataTable.MDCDataTable.attachTo(dataTable);
+        }
+        
+        const linearProgress = document.querySelector('.mdc-linear-progress');
+        if (linearProgress) {
+            new mdc.linearProgress.MDCLinearProgress(linearProgress);
+        }
+    });
+</script>
+{% endblock %}

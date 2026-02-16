@@ -1,5 +1,33 @@
+# Django stuff
+*.log
+*.pot
+*.pyc
+*.sqlite3
+db.sqlite3
+/media
+/staticfiles
+**/static_collected/
+**/migrations/
+**/archive
+
+# Model
+**/data
+
+# Logs
+**/docker/redis_data
+logs
+
+# Environment variables
+.env
+.env.*
+
+# Cache / checkpoints
+*.py[cod]
+*.pkl
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
+*.py[cod]
 *.py[codz]
 *$py.class
 
@@ -20,6 +48,7 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
 share/python-wheels/
 *.egg-info/
 .installed.cfg
@@ -70,6 +99,7 @@ instance/
 
 # Sphinx documentation
 docs/_build/
+.site/
 
 # PyBuilder
 .pybuilder/
@@ -186,7 +216,10 @@ cython_debug/
 #  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
 #  and can be added to the global gitignore or merged into this file. However, if you prefer, 
 #  you could uncomment the following to ignore the entire vscode folder
-# .vscode/
+.vscode/
+**/.vscode/
+.idea/
+
 
 # Ruff stuff:
 .ruff_cache/
@@ -205,3 +238,28 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Output files
+**/nohup.out
+
+# RAG/Vector DB artifacts (optional)
+*.faiss
+*.ann
+*.hnsw
+chroma/
+vectorstore/
+indexes/
+
+# Secrets / local configs
+**/secret_keys.json
+**/environment_dev.yaml
+**/environment_wsl.yaml
+**/packed_environment_wsl.tar.gz
+**/packed_environment.tar.gz
+.env
+.env.*
+.envrc
+
+
+# Certificates
+certificates/

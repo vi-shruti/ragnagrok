@@ -1,0 +1,296 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Query History - OpenShift RAG Demo{% endblock %}
+
+{% block headscripts %}
+<link href="{% static 'css/query.css' %}" rel="stylesheet">
+{% endblock headscripts %}
+
+{% block main %}
+<h1 class="page-title">
+  <span class="material-symbols-outlined">history</span>
+  Query History
+</h1>
+
+<!-- Search Bar -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <form method="get" style="display: flex; gap: 16px; align-items: end;">
+      <md-outlined-text-field 
+        label="Search History" 
+        name="search" 
+        value="{{ search_query }}" 
+        placeholder="Search queries and responses..." 
+        style="flex: 1;">
+        <span slot="leading-icon" class="material-symbols-outlined">search</span>
+      </md-outlined-text-field>
+      
+      <div style="display: flex; gap: 8px;">
+        <md-filled-button type="submit">
+          <span slot="icon" class="material-symbols-outlined">search</span>
+          Search
+        </md-filled-button>
+        
+        <md-outlined-button href="{% url 'rag:query_history' %}">
+          <span slot="icon" class="material-symbols-outlined">clear</span>
+          Clear
+        </md-outlined-button>
+      </div>
+    </form>
+  </div>
+</md-elevated-card>
+
+<!-- Summary Stats -->
+<div class="history-stats">
+  <md-assist-chip>
+    <span slot="icon" class="material-symbols-outlined">analytics</span>
+    {{ total_queries }} total queries
+  </md-assist-chip>
+  
+  <md-assist-chip>
+    <span slot="icon" class="material-symbols-outlined">speed</span>
+    {{ avg_response_time }}s avg response time
+  </md-assist-chip>
+  
+  {% if search_query %}
+  <md-assist-chip>
+    <span slot="icon" class="material-symbols-outlined">filter_alt</span>
+    Filtered results
+  </md-assist-chip>
+  {% endif %}
+</div>
+
+<!-- Query List -->
+{% if page_obj %}
+<div class="query-list">
+  {% for query in page_obj %}
+  <md-elevated-card class="query-item" onclick="window.location.href='{% url 'rag:query_detail' query.query_id %}'">
+    <div slot="content">
+      <div class="query-header">
+        <div class="query-info">
+          <h3 class="md-typescale-title-medium" style="margin: 0 0 8px 0; display: flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined" style="color: var(--md-sys-color-primary); font-size: 1.2rem;">help</span>
+            <span style="flex: 1;">{{ query.query_text|truncatechars:80 }}</span>
+          </h3>
+          
+          <div class="query-meta">
+            <span class="material-symbols-outlined" style="font-size: 1rem; margin-right: 4px;">schedule</span>
+            <span class="md-typescale-body-small">{{ query.created_at|timesince }} ago</span>
+            
+            {% if query.response_time %}
+            <span class="meta-separator">•</span>
+            <span class="material-symbols-outlined" style="font-size: 1rem; margin-right: 4px;">speed</span>
+            <span class="md-typescale-body-small">{{ query.response_time|floatformat:3 }}s</span>
+            {% endif %}
+            
+            <span class="meta-separator">•</span>
+            <span class="material-symbols-outlined" style="font-size: 1rem; margin-right: 4px;">fingerprint</span>
+            <span class="md-typescale-body-small">{{ query.query_id|slice:":8" }}</span>
+          </div>
+        </div>
+        
+        <div class="query-actions">
+          <md-icon-button onclick="event.stopPropagation(); copyQuery('{{ query.query_text|escapejs }}')">
+            <span class="material-symbols-outlined">content_copy</span>
+          </md-icon-button>
+          
+          <md-icon-button onclick="event.stopPropagation(); rerunQuery('{{ query.query_text|escapejs }}')">
+            <span class="material-symbols-outlined">refresh</span>
+          </md-icon-button>
+        </div>
+      </div>
+
+      <!-- Response Preview -->
+      <div class="response-preview">
+        <div class="response-header">
+          <span class="material-symbols-outlined" style="font-size: 1rem; margin-right: 6px; color: var(--md-sys-color-tertiary);">psychology</span>
+          <span class="md-typescale-label-large" style="color: var(--md-sys-color-tertiary);">Response</span>
+        </div>
+        
+        <md-outlined-card style="padding: 12px; margin-top: 8px; background: var(--md-sys-color-surface-container-low);">
+          <div class="md-typescale-body-medium response-text">
+            {{ query.response_text|truncatechars:200|linebreaks }}
+          </div>
+        </md-outlined-card>
+      </div>
+
+      <!-- Query Stats -->
+      {% if query.queryresult_set.exists %}
+      <div class="query-stats">
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">library_books</span>
+          {{ query.queryresult_set.count }} sections retrieved
+        </md-assist-chip>
+        
+        {% with avg_similarity=query.queryresult_set.all|avg_similarity %}
+        {% if avg_similarity %}
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">trending_up</span>
+          {{ avg_similarity|floatformat:3 }} avg similarity
+        </md-assist-chip>
+        {% endif %}
+        {% endwith %}
+      </div>
+      {% endif %}
+    </div>
+  </md-elevated-card>
+  {% empty %}
+  <div class="empty-state">
+    <span class="material-symbols-outlined" style="font-size: 64px; color: var(--md-sys-color-on-surface-variant);">history</span>
+    <h3 class="md-typescale-headline-small" style="margin: 16px 0 8px 0; color: var(--md-sys-color-on-surface-variant);">
+      No queries found
+    </h3>
+    <p class="md-typescale-body-medium" style="color: var(--md-sys-color-on-surface-variant); margin: 0 0 16px 0;">
+      {% if search_query %}
+        No queries match your search criteria
+      {% else %}
+        No queries have been processed yet
+      {% endif %}
+    </p>
+    
+    {% if not search_query %}
+    <md-filled-button href="{% url 'rag:query_interface' %}">
+      <span slot="icon" class="material-symbols-outlined">search</span>
+      Start Querying
+    </md-filled-button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div class="pagination-container">
+  <div class="pagination">
+    {% if page_obj.has_previous %}
+      <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}page={{ page_obj.previous_page_number }}">
+        <span slot="icon" class="material-symbols-outlined">chevron_left</span>
+        Previous
+      </md-outlined-button>
+    {% endif %}
+    
+    <div class="pagination-info">
+      <span class="md-typescale-body-medium">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      </span>
+    </div>
+    
+    {% if page_obj.has_next %}
+      <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}page={{ page_obj.next_page_number }}">
+        Next
+        <span slot="icon" class="material-symbols-outlined">chevron_right</span>
+      </md-outlined-button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Bulk Actions (for authenticated users) -->
+{% if user.is_authenticated and page_obj %}
+<md-elevated-card style="margin-top: 24px;">
+  <div slot="content">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h3 class="md-typescale-title-medium" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+        <span class="material-symbols-outlined">admin_panel_settings</span>
+        Admin Actions
+      </h3>
+      
+      <div style="display: flex; gap: 8px;">
+        <md-outlined-button onclick="exportHistory()">
+          <span slot="icon" class="material-symbols-outlined">download</span>
+          Export History
+        </md-outlined-button>
+        
+        <md-outlined-button onclick="analyzeQueries()">
+          <span slot="icon" class="material-symbols-outlined">analytics</span>
+          Analytics
+        </md-outlined-button>
+        
+        <md-outlined-button onclick="cleanupHistory()" style="--md-outlined-button-outline-color: var(--md-sys-color-error);">
+          <span slot="icon" class="material-symbols-outlined">delete_sweep</span>
+          Cleanup
+        </md-outlined-button>
+      </div>
+    </div>
+  </div>
+</md-elevated-card>
+{% endif %}
+
+<script>
+function copyQuery(queryText) {
+  navigator.clipboard.writeText(queryText).then(() => {
+    showMessage('Query copied to clipboard', 'success');
+  }).catch(() => {
+    showMessage('Failed to copy query', 'error');
+  });
+}
+
+function rerunQuery(queryText) {
+  const queryUrl = `{% url 'rag:query_interface' %}?q=${encodeURIComponent(queryText)}`;
+  window.open(queryUrl, '_blank');
+}
+
+function exportHistory() {
+  if (confirm('Export query history to CSV?')) {
+    window.open('/rag/queries/export/', '_blank');
+  }
+}
+
+function analyzeQueries() {
+  window.open('/rag/analytics/queries/', '_blank');
+}
+
+function cleanupHistory() {
+  if (confirm('This will permanently delete old query logs. Are you sure?')) {
+    fetch('/rag/queries/cleanup/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+        'Content-Type': 'application/json'
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        showMessage(`Cleaned up ${data.deleted_count} old queries`, 'success');
+        location.reload();
+      } else {
+        showMessage('Cleanup failed', 'error');
+      }
+    })
+    .catch(error => {
+      console.error('Cleanup error:', error);
+      showMessage('Cleanup failed', 'error');
+    });
+  }
+}
+
+function showMessage(message, type) {
+  // Create a simple toast message
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,359 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}{{ source.file_name }} - Document Details{% endblock %}
+
+{% block main %}
+<div style="display: flex; align-items: center; margin-bottom: 24px;">
+  <md-outlined-button href="{% url 'rag:document_browser' %}" style="margin-right: 16px;">
+    <span slot="icon" class="material-symbols-outlined">arrow_back</span>
+    Back to Browser
+  </md-outlined-button>
+  
+  <h1 class="page-title" style="margin: 0; flex: 1;">
+    <span class="material-symbols-outlined">description</span>
+    Document Details
+  </h1>
+</div>
+
+<!-- Document Information -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
+      <div style="flex: 1;">
+        <h2 class="md-typescale-headline-medium" style="margin: 0 0 8px 0;">
+          {{ source.file_name }}
+        </h2>
+        <p class="md-typescale-body-medium" style="color: var(--md-sys-color-on-surface-variant); margin: 0;">
+          {{ source.file_path }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Metadata -->
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">category</span>
+        {{ source.product_type }}
+      </md-assist-chip>
+      
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">label</span>
+        {{ source.content_type }}
+      </md-assist-chip>
+      
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">article</span>
+        {{ sections|length }} sections
+      </md-assist-chip>
+      
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">psychology</span>
+        {{ sections_with_embeddings }} with embeddings
+      </md-assist-chip>
+      
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">data_usage</span>
+        {{ source.file_size|filesizeformat }}
+      </md-assist-chip>
+    </div>
+
+    <!-- File Info -->
+    <div class="file-info">
+      <div class="info-item">
+        <span class="material-symbols-outlined" style="margin-right: 8px;">schedule</span>
+        <span class="md-typescale-body-small">
+          Last modified: {{ source.last_modified|date:"M d, Y H:i" }}
+        </span>
+      </div>
+      
+      <div class="info-item">
+        <span class="material-symbols-outlined" style="margin-right: 8px;">add_circle</span>
+        <span class="md-typescale-body-small">
+          Added: {{ source.created_at|date:"M d, Y H:i" }}
+        </span>
+      </div>
+      
+      {% if source.git_commit_hash %}
+      <div class="info-item">
+        <span class="material-symbols-outlined" style="margin-right: 8px;">commit</span>
+        <span class="md-typescale-body-small">
+          Git commit: {{ source.git_commit_hash|slice:":8" }}
+        </span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</md-elevated-card>
+
+<!-- Sections Overview -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h2 class="md-typescale-headline-small" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+        <span class="material-symbols-outlined">format_list_bulleted</span>
+        Document Sections
+      </h2>
+      
+      <!-- Section Actions -->
+      {% if user.is_authenticated %}
+      <div style="display: flex; gap: 8px;">
+        <md-outlined-button onclick="generateSectionEmbeddings('{{ source.source_id }}')">
+          <span slot="icon" class="material-symbols-outlined">psychology</span>
+          Generate Embeddings
+        </md-outlined-button>
+        
+        <md-text-button onclick="exportSections('{{ source.source_id }}')">
+          <span slot="icon" class="material-symbols-outlined">download</span>
+          Export
+        </md-text-button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if sections %}
+    <!-- Sections Table -->
+    <div class="sections-table">
+      <div class="table-header">
+        <div class="col-number">#</div>
+        <div class="col-title">Title</div>
+        <div class="col-level">Level</div>
+        <div class="col-words">Words</div>
+        <div class="col-embedding">Embedding</div>
+        <div class="col-actions">Actions</div>
+      </div>
+      
+      {% for section in sections %}
+      <div class="table-row">
+        <div class="col-number">
+          <span class="md-typescale-body-medium">{{ section.section_order|add:1 }}</span>
+        </div>
+        
+        <div class="col-title">
+          <div class="section-title">
+            <span class="md-typescale-body-medium">{{ section.title|truncatechars:60 }}</span>
+            {% if section.anchor %}
+            <md-assist-chip class="anchor-chip">
+              <span slot="icon" class="material-symbols-outlined">tag</span>
+              {{ section.anchor }}
+            </md-assist-chip>
+            {% endif %}
+          </div>
+        </div>
+        
+        <div class="col-level">
+          <md-assist-chip>H{{ section.heading_level }}</md-assist-chip>
+        </div>
+        
+        <div class="col-words">
+          <span class="md-typescale-body-medium">{{ section.word_count }}</span>
+        </div>
+        
+        <div class="col-embedding">
+          {% if section.embedding %}
+          <md-assist-chip class="status-chip generated">
+            <span slot="icon" class="material-symbols-outlined">check</span>
+            Generated
+          </md-assist-chip>
+          {% else %}
+          <md-assist-chip class="status-chip missing">
+            <span slot="icon" class="material-symbols-outlined">pending</span>
+            Missing
+          </md-assist-chip>
+          {% endif %}
+        </div>
+        
+        <div class="col-actions">
+          <md-icon-button onclick="viewSection('{{ section.section_id }}')" title="View content">
+            <span class="material-symbols-outlined">visibility</span>
+          </md-icon-button>
+          
+          {% if not section.embedding and user.is_authenticated %}
+          <md-icon-button onclick="generateEmbedding('{{ section.section_id }}')" title="Generate embedding">
+            <span class="material-symbols-outlined">psychology</span>
+          </md-icon-button>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <span class="material-symbols-outlined" style="font-size: 48px; color: var(--md-sys-color-on-surface-variant);">article</span>
+      <p style="color: var(--md-sys-color-on-surface-variant); margin: 8px 0 0 0;">No sections found</p>
+    </div>
+    {% endif %}
+  </div>
+</md-elevated-card>
+
+<!-- Section Detail Modal -->
+<md-dialog id="sectionDialog">
+  <div slot="headline">Section Details</div>
+  <div slot="content" id="sectionContent">
+    <!-- Content will be loaded here -->
+  </div>
+  <div slot="actions">
+    <md-text-button onclick="document.getElementById('sectionDialog').close()">
+      Close
+    </md-text-button>
+  </div>
+</md-dialog>
+
+<style>
+.file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sections-table {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--md-sys-color-outline-variant);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.table-header,
+.table-row {
+  display: grid;
+  grid-template-columns: 50px 2fr 100px 80px 120px 100px;
+  gap: 16px;
+  padding: 12px;
+  background: var(--md-sys-color-surface);
+  align-items: center;
+}
+
+.table-header {
+  background: var(--md-sys-color-surface-container);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.table-row:hover {
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.section-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.anchor-chip {
+  --md-assist-chip-container-color: var(--md-sys-color-secondary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-secondary-container);
+  font-size: 11px;
+  align-self: flex-start;
+}
+
+.status-chip.generated {
+  --md-assist-chip-container-color: var(--md-sys-color-tertiary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.status-chip.missing {
+  --md-assist-chip-container-color: var(--md-sys-color-error-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-error-container);
+}
+
+.col-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 16px;
+}
+
+@media (max-width: 768px) {
+  .table-header,
+  .table-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 16px;
+  }
+  
+  .table-header {
+    display: none;
+  }
+  
+  .table-row {
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  
+  .col-title,
+  .col-level,
+  .col-words,
+  .col-embedding,
+  .col-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .col-title::before { content: "Title: "; font-weight: 500; }
+  .col-level::before { content: "Level: "; font-weight: 500; }
+  .col-words::before { content: "Words: "; font-weight: 500; }
+  .col-embedding::before { content: "Embedding: "; font-weight: 500; }
+  .col-actions::before { content: "Actions: "; font-weight: 500; }
+}
+</style>
+
+<script>
+function viewSection(sectionId) {
+  // Load section content
+  fetch(`/rag/sections/${sectionId}/`)
+    .then(response => response.json())
+    .then(data => {
+      const content = document.getElementById('sectionContent');
+      content.innerHTML = `
+        <div style="margin-bottom: 16px;">
+          <h3 class="md-typescale-title-medium">${data.title}</h3>
+          <div class="md-typescale-body-small" style="color: var(--md-sys-color-on-surface-variant);">
+            Level: H${data.heading_level} • Words: ${data.word_count}
+          </div>
+        </div>
+        <div class="md-typescale-body-medium" style="white-space: pre-wrap; line-height: 1.6;">
+          ${data.content}
+        </div>
+      `;
+      document.getElementById('sectionDialog').show();
+    })
+    .catch(error => {
+      console.error('Error loading section:', error);
+    });
+}
+
+function generateEmbedding(sectionId) {
+  if (confirm('Generate embedding for this section?')) {
+    // Implement embedding generation
+    console.log('Generating embedding for section:', sectionId);
+  }
+}
+
+function generateSectionEmbeddings(sourceId) {
+  if (confirm('Generate embeddings for all sections in this document?')) {
+    // Implement bulk embedding generation
+    console.log('Generating embeddings for source:', sourceId);
+  }
+}
+
+function exportSections(sourceId) {
+  // Implement section export
+  console.log('Exporting sections for source:', sourceId);
+}
+</script>
+
+{% endblock %}

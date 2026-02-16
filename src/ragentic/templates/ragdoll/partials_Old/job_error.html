@@ -1,0 +1,41 @@
+<!-- templates/rag/partials/job_error_mdc.html - Job error notification -->
+<div class="job-status failed">
+    <div style="display: flex; align-items: center; margin-bottom: 12px;">
+        <i class="material-icons" style="color: #f44336; margin-right: 12px; font-size: 28px;">error</i>
+        <div>
+            <h3 class="mdc-typography--headline6" style="margin: 0; color: #f44336;">
+                Job Failed
+            </h3>
+            <div class="mdc-typography--body2" style="color: rgba(0,0,0,0.7);">
+                An error occurred while processing your request
+            </div>
+        </div>
+    </div>
+    
+    <div class="mdc-card mdc-card--outlined" style="background-color: #ffebee; border-color: #ffcdd2;">
+        <div class="mdc-card__content">
+            <div class="mdc-typography--subtitle2" style="color: #d32f2f; margin-bottom: 8px;">
+                <i class="material-icons" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">info</i>
+                Error Details
+            </div>
+            <div class="mdc-typography--body2" style="color: #d32f2f;">
+                {{ error }}
+            </div>
+        </div>
+    </div>
+    
+    <div class="mdc-card__actions" style="margin-top: 16px; padding: 0;">
+        <div class="mdc-card__action-buttons">
+            <button class="mdc-button mdc-button--outlined" onclick="location.reload()">
+                <span class="mdc-button__label">
+                    <i class="material-icons mdc-button__icon">refresh</i>
+                    Try Again
+                </span>
+            </button>
+            
+            <button class="mdc-button mdc-button--outlined" onclick="dialog.close()">
+                <span class="mdc-button__label">Close</span>
+            </button>
+        </div>
+    </div>
+</div>

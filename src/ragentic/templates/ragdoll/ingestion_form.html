@@ -1,0 +1,545 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Document Ingestion - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+  <span class="material-symbols-outlined">upload</span>
+  Document Ingestion
+</h1>
+
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <p class="md-typescale-body-large" style="margin-bottom: 24px; color: var(--md-sys-color-on-surface-variant);">
+      Configure and start the document ingestion process for OpenShift documentation.
+    </p>
+
+    <form method="post" id="ingestionForm">
+      {% csrf_token %}
+      
+      <!-- Repository Path -->
+      <div style="margin-bottom: 24px;">
+        <md-outlined-text-field 
+          label="Repository Path" 
+          name="repo_path" 
+          id="repoPath" 
+          value="/path/to/openshift-docs" 
+          required 
+          style="width: 100%;">
+          <span slot="leading-icon" class="material-symbols-outlined">folder</span>
+        </md-outlined-text-field>
+        <div class="md-typescale-body-small" style="color: var(--md-sys-color-on-surface-variant); margin-top: 8px;">
+          Path to the OpenShift documentation repository on your system
+        </div>
+      </div>
+
+      <!-- File Patterns -->
+      <div style="margin-bottom: 24px;">
+        <h3 class="md-typescale-title-medium" style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+          <span class="material-symbols-outlined">filter_list</span>
+          File Patterns
+        </h3>
+        
+        <div class="pattern-grid">
+          <md-checkbox id="pattern-welcome" name="patterns" value="welcome/**/*.adoc" checked>
+            <span slot="label">Welcome & Getting Started</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-architecture" name="patterns" value="architecture/**/*.adoc" checked>
+            <span slot="label">Architecture</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-installing" name="patterns" value="installing/**/*.adoc" checked>
+            <span slot="label">Installation</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-operators" name="patterns" value="operators/**/*.adoc" checked>
+            <span slot="label">Operators</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-networking" name="patterns" value="networking/**/*.adoc" checked>
+            <span slot="label">Networking</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-storage" name="patterns" value="storage/**/*.adoc" checked>
+            <span slot="label">Storage</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-security" name="patterns" value="security/**/*.adoc" checked>
+            <span slot="label">Security</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-observability" name="patterns" value="observability/**/*.adoc">
+            <span slot="label">Observability</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-authentication" name="patterns" value="authentication/**/*.adoc">
+            <span slot="label">Authentication</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-backup" name="patterns" value="backup_and_restore/**/*.adoc">
+            <span slot="label">Backup & Restore</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-cicd" name="patterns" value="cicd/**/*.adoc">
+            <span slot="label">CI/CD</span>
+          </md-checkbox>
+          
+          <md-checkbox id="pattern-applications" name="patterns" value="applications/**/*.adoc">
+            <span slot="label">Applications</span>
+          </md-checkbox>
+        </div>
+        
+        <div style="margin-top: 16px; display: flex; gap: 8px;">
+          <md-text-button onclick="selectAllPatterns()">
+            <span slot="icon" class="material-symbols-outlined">check_box</span>
+            Select All
+          </md-text-button>
+          
+          <md-text-button onclick="deselectAllPatterns()">
+            <span slot="icon" class="material-symbols-outlined">check_box_outline_blank</span>
+            Deselect All
+          </md-text-button>
+        </div>
+      </div>
+
+      <!-- Advanced Options -->
+      <md-outlined-card style="margin-bottom: 24px;">
+        <div slot="content">
+          <h3 class="md-typescale-title-medium" style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined">tune</span>
+            Advanced Options
+          </h3>
+          
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <md-checkbox id="force-reingest" name="force_reingest">
+              <span slot="label">Force re-ingestion of existing documents</span>
+            </md-checkbox>
+            
+            <md-checkbox id="generate-embeddings" name="generate_embeddings" checked>
+              <span slot="label">Automatically generate embeddings after ingestion</span>
+            </md-checkbox>
+            
+            <md-checkbox id="rebuild-index" name="rebuild_index">
+              <span slot="label">Rebuild vector index after processing</span>
+            </md-checkbox>
+          </div>
+        </div>
+      </md-outlined-card>
+
+      <!-- Processing Options -->
+      <div style="margin-bottom: 24px;">
+        <h3 class="md-typescale-title-medium" style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+          <span class="material-symbols-outlined">settings</span>
+          Processing Options
+        </h3>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+          <md-outlined-text-field 
+            label="Batch Size" 
+            name="batch_size" 
+            type="number" 
+            value="50" 
+            min="1" 
+            max="500">
+            <span slot="supporting-text">Number of files to process per batch</span>
+          </md-outlined-text-field>
+          
+          <md-outlined-select label="Priority" name="priority" value="normal">
+            <md-select-option value="low">
+              <div slot="headline">Low Priority</div>
+            </md-select-option>
+            <md-select-option value="normal" selected>
+              <div slot="headline">Normal Priority</div>
+            </md-select-option>
+            <md-select-option value="high">
+              <div slot="headline">High Priority</div>
+            </md-select-option>
+          </md-outlined-select>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div style="display: flex; gap: 16px; justify-content: flex-end; flex-wrap: wrap;">
+        <md-text-button type="button" onclick="validateSettings()">
+          <span slot="icon" class="material-symbols-outlined">check_circle</span>
+          Validate Settings
+        </md-text-button>
+        
+        <md-outlined-button type="button" onclick="previewIngestion()">
+          <span slot="icon" class="material-symbols-outlined">preview</span>
+          Preview Files
+        </md-outlined-button>
+        
+        <md-filled-button type="submit" id="startIngestionBtn">
+          <span slot="icon" class="material-symbols-outlined">play_arrow</span>
+          Start Ingestion
+        </md-filled-button>
+      </div>
+    </form>
+  </div>
+</md-elevated-card>
+
+<!-- Status Card -->
+<md-elevated-card id="statusCard" style="display: none;">
+  <div slot="content">
+    <h3 class="md-typescale-title-medium" style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+      <span class="material-symbols-outlined">info</span>
+      Ingestion Status
+    </h3>
+    
+    <div id="statusContent">
+      <!-- Status content will be loaded here -->
+    </div>
+    
+    <md-linear-progress id="progressBar" style="margin: 16px 0; display: none;"></md-linear-progress>
+    
+    <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px;">
+      <md-text-button onclick="viewLogs()" id="viewLogsBtn" style="display: none;">
+        <span slot="icon" class="material-symbols-outlined">description</span>
+        View Logs
+      </md-text-button>
+      
+      <md-outlined-button onclick="cancelIngestion()" id="cancelBtn" style="display: none;">
+        <span slot="icon" class="material-symbols-outlined">stop</span>
+        Cancel
+      </md-outlined-button>
+    </div>
+  </div>
+</md-elevated-card>
+
+<!-- Preview Dialog -->
+<md-dialog id="previewDialog">
+  <div slot="headline">
+    <span class="material-symbols-outlined" style="margin-right: 8px;">preview</span>
+    File Preview
+  </div>
+  <div slot="content">
+    <div id="previewContent">
+      <!-- Preview content will be loaded here -->
+    </div>
+  </div>
+  <div slot="actions">
+    <md-text-button onclick="document.getElementById('previewDialog').close()">
+      Close
+    </md-text-button>
+    <md-filled-button onclick="startIngestionFromPreview()">
+      Start Ingestion
+    </md-filled-button>
+  </div>
+</md-dialog>
+
+<style>
+.pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.status-item:last-child {
+  border-bottom: none;
+}
+
+.status-icon {
+  font-size: 1.2rem;
+}
+
+.status-text {
+  flex: 1;
+}
+
+.preview-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-low);
+  margin-bottom: 4px;
+}
+
+.preview-stats {
+  background: var(--md-sys-color-surface-container);
+  padding: 16px;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 768px) {
+  .pattern-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+
+<script>
+let currentJobId = null;
+let statusInterval = null;
+
+function selectAllPatterns() {
+  document.querySelectorAll('md-checkbox[name="patterns"]').forEach(checkbox => {
+    checkbox.checked = true;
+  });
+}
+
+function deselectAllPatterns() {
+  document.querySelectorAll('md-checkbox[name="patterns"]').forEach(checkbox => {
+    checkbox.checked = false;
+  });
+}
+
+function validateSettings() {
+  const repoPath = document.getElementById('repoPath').value;
+  const selectedPatterns = Array.from(document.querySelectorAll('md-checkbox[name="patterns"]:checked'));
+  
+  if (!repoPath) {
+    showMessage('Please enter a repository path', 'error');
+    return;
+  }
+  
+  if (selectedPatterns.length === 0) {
+    showMessage('Please select at least one file pattern', 'warning');
+    return;
+  }
+  
+  showMessage(`Settings valid: ${selectedPatterns.length} patterns selected`, 'success');
+}
+
+function previewIngestion() {
+  const formData = new FormData(document.getElementById('ingestionForm'));
+  formData.append('preview', 'true');
+  
+  fetch('{% url "rag:start_ingestion" %}', {
+    method: 'POST',
+    body: formData,
+    headers: {
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      displayPreview(data.preview);
+      document.getElementById('previewDialog').show();
+    } else {
+      showMessage(data.error || 'Preview failed', 'error');
+    }
+  })
+  .catch(error => {
+    console.error('Preview error:', error);
+    showMessage('Preview failed', 'error');
+  });
+}
+
+function displayPreview(preview) {
+  const content = document.getElementById('previewContent');
+  
+  let html = `
+    <div class="preview-stats">
+      <div class="md-typescale-title-small" style="margin-bottom: 8px;">
+        Preview Summary
+      </div>
+      <div class="md-typescale-body-medium">
+        Found ${preview.total_files} files to process
+      </div>
+    </div>
+  `;
+  
+  if (preview.files && preview.files.length > 0) {
+    html += '<div style="margin-top: 16px; max-height: 300px; overflow-y: auto;">';
+    preview.files.slice(0, 20).forEach(file => {
+      html += `
+        <div class="preview-file">
+          <span class="material-symbols-outlined">description</span>
+          <span class="md-typescale-body-small">${file}</span>
+        </div>
+      `;
+    });
+    
+    if (preview.files.length > 20) {
+      html += `<div style="text-align: center; padding: 8px; color: var(--md-sys-color-on-surface-variant);">
+        ... and ${preview.files.length - 20} more files
+      </div>`;
+    }
+    
+    html += '</div>';
+  }
+  
+  content.innerHTML = html;
+}
+
+function startIngestionFromPreview() {
+  document.getElementById('previewDialog').close();
+  document.getElementById('ingestionForm').dispatchEvent(new Event('submit'));
+}
+
+// Form submission handler
+document.getElementById('ingestionForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const formData = new FormData(this);
+  const startBtn = document.getElementById('startIngestionBtn');
+  
+  startBtn.disabled = true;
+  startBtn.innerHTML = `
+    <md-circular-progress indeterminate style="width: 16px; height: 16px; margin-right: 8px;"></md-circular-progress>
+    Starting...
+  `;
+  
+  fetch('{% url "rag:start_ingestion" %}', {
+    method: 'POST',
+    body: formData,
+    headers: {
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      currentJobId = data.task_id;
+      showStatusCard();
+      startStatusPolling();
+      showMessage('Ingestion started successfully', 'success');
+    } else {
+      showMessage(data.error || 'Failed to start ingestion', 'error');
+    }
+  })
+  .catch(error => {
+    console.error('Ingestion error:', error);
+    showMessage('Failed to start ingestion', 'error');
+  })
+  .finally(() => {
+    startBtn.disabled = false;
+    startBtn.innerHTML = `
+      <span slot="icon" class="material-symbols-outlined">play_arrow</span>
+      Start Ingestion
+    `;
+  });
+});
+
+function showStatusCard() {
+  document.getElementById('statusCard').style.display = 'block';
+  document.getElementById('progressBar').style.display = 'block';
+  document.getElementById('cancelBtn').style.display = 'inline-flex';
+}
+
+function startStatusPolling() {
+  if (!currentJobId) return;
+  
+  statusInterval = setInterval(() => {
+    updateJobStatus();
+  }, 2000);
+  
+  updateJobStatus(); // Initial update
+}
+
+function updateJobStatus() {
+  if (!currentJobId) return;
+  
+  fetch(`{% url 'rag:get_job_status' '00000000-0000-0000-0000-000000000000' %}`.replace('00000000-0000-0000-0000-000000000000', currentJobId))
+    .then(response => response.json())
+    .then(data => {
+      updateStatusDisplay(data);
+      
+      if (data.is_complete) {
+        clearInterval(statusInterval);
+        statusInterval = null;
+        document.getElementById('cancelBtn').style.display = 'none';
+        document.getElementById('viewLogsBtn').style.display = 'inline-flex';
+        
+        if (data.status === 'completed') {
+          showMessage('Ingestion completed successfully', 'success');
+        } else if (data.status === 'failed') {
+          showMessage('Ingestion failed', 'error');
+        }
+      }
+    })
+    .catch(error => {
+      console.error('Status update error:', error);
+    });
+}
+
+function updateStatusDisplay(status) {
+  const content = document.getElementById('statusContent');
+  const progressBar = document.getElementById('progressBar');
+  
+  content.innerHTML = `
+    <div class="status-item">
+      <span class="material-symbols-outlined status-icon">${getStatusIcon(status.status)}</span>
+      <div class="status-text">
+        <div class="md-typescale-body-medium">Status: ${status.status}</div>
+        <div class="md-typescale-body-small" style="color: var(--md-sys-color-on-surface-variant);">
+          Progress: ${status.progress}% (${status.processed_items}/${status.total_items})
+        </div>
+      </div>
+    </div>
+  `;
+  
+  if (status.progress !== undefined) {
+    progressBar.value = status.progress / 100;
+  }
+}
+
+function getStatusIcon(status) {
+  const icons = {
+    'pending': 'schedule',
+    'running': 'play_circle',
+    'completed': 'check_circle',
+    'failed': 'error',
+    'cancelled': 'cancel'
+  };
+  return icons[status] || 'help';
+}
+
+function cancelIngestion() {
+  if (!currentJobId || !confirm('Are you sure you want to cancel the ingestion?')) {
+    return;
+  }
+  
+  // Implement cancellation logic
+  console.log('Cancelling job:', currentJobId);
+}
+
+function viewLogs() {
+  if (!currentJobId) return;
+  
+  // Open logs in new window or modal
+  window.open(`/rag/jobs/${currentJobId}/logs/`, '_blank');
+}
+
+function showMessage(message, type) {
+  // Create a simple toast message
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : type === 'warning' ? 'tertiary' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : type === 'warning' ? 'tertiary' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 5000);
+}
+</script>
+
+{% endblock %}

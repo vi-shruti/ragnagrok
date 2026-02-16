@@ -1,0 +1,247 @@
+@import url("base.css");
+@import url("layout.css");
+
+/* Default scrollbar (shared) */
+* {
+  scrollbar-width: thin;              /* Firefox */
+  scrollbar-color: var(--thumb) var(--track); /* Firefox */
+}
+
+/* Theme Variables */
+html[data-theme="light"] {
+  --thumb: #aaa;
+  --track: #f0f0f0;
+}
+
+html[data-theme="dark"] {
+  --thumb: #555;
+  --track: #111;
+}
+
+/* WebKit scrollbar styling (Chrome, Edge, Safari) */
+*::-webkit-scrollbar {
+  width: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--thumb);
+  border-radius: 10px;
+  border: 2px solid var(--track);
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2rem;
+}
+
+
+/* //////////////////////////////////////////////////////////////////////////////////////////////////////////// */
+
+.error {
+    color: rgb(168, 46, 46);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* ////////////////////////////////////////////////////// GENERAL ////////////////////////////////////////////////////// */
+
+form md-outlined-select, 
+form md-outlined-text-field {
+    width: 90%;
+}
+
+/* ////////////////// FORM ////////////////// */
+
+.flex-form {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+}
+
+.spinner {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #555;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    animation: spin 1s linear infinite;
+    display: inline-block;
+}
+
+@keyframes spin {
+    100% { transform: rotate(360deg);
+    }
+}
+
+/* ////////////////// ACCORDIAN ////////////////// */
+
+.accordion {
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 8px;
+}
+
+.accordion-item {
+    border-bottom: 1px solid var(--md-sys-color-outline);
+}
+
+.accordion-item:last-child {
+    border-bottom: none;
+}
+
+.accordion-header {
+    width: 100%;
+    text-align: left;
+    border-radius: 0.5rem;
+}
+
+/* .accordion-header:not(:first-child):not(:last-child) {
+    border-radius: 0.1rem;
+} */
+
+.accordion-panel {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+/* ////////////////// DRAG-AND-DROP ////////////////// */
+
+.dragging {
+    opacity: 0.5;
+}
+
+.drag-over {
+    border: 2px dashed var(--md-sys-color-primary);
+}
+
+.list-item>md-icon {
+    vertical-align: middle;
+    padding-right: 1rem;
+}
+
+.dragging, .drag-over,
+.list-item[draggable="true"] {
+    cursor: move;
+    /* cursor: grab;
+    cursor: -webkit-grab;
+    cursor: -moz-grab; */    
+}
+
+/* ////////////////// LOADING and SPINNERS ////////////////// */
+
+[data-loading] {
+  display: none;
+}
+
+/* ////////////////////////////////////////////////////// TYPOGRAPHY ////////////////////////////////////////////////////// */
+
+.list {
+    list-style-type: none;
+    /* padding: 0;
+    margin: 0; */
+}
+
+.two-col-container .list-item {
+    max-width: 95%;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    background-color: var(--md-sys-color-surface-variant);
+    color: var(--md-sys-color-on-surface-variant);
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+}
+
+.two-col-container .list-item:hover {
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+}
+
+[id^="id_outlines_merged_right_pane_"] .list-item-gap {
+    height: 0.5rem;
+    position: relative;
+    margin-bottom: 0.5rem;
+}
+
+[id^="id_outlines_merged_right_pane_"] .list-item-gap:hover::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    background-color: #007bff;
+}
+
+[id^="id_outlines_merged_right_pane_"] .list-item-gap:hover::after {
+    content: '+';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background-color: #007bff;
+    color: white;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+[id^="id_outlines_merged_right_pane_"] .list-item .listText[contenteditable="true"] {
+    /* display: flex; */
+    display: block;
+    width: 90%;
+    padding: 5px;
+    border: 1px solid #007bff;
+    border-radius: 4px;
+}
+
+.typography-headline-small {
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 32px;
+    margin-bottom: 16px;
+}
+
+.typography-body-medium {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+/* .typography-metadata {
+    font-size: 8px;
+    font-weight: 200;
+} */
+
+/* ////////////////////////////////////////////////////// MERGE ////////////////////////////////////////////////////// */
+
+.flex-push-corner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    
+    /* margin-top: 1rem;
+    margin-bottom: 1rem; */
+}
+
+.flex-push-corner>md-outlined-select {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.flex-push-corner>md-outlined-button {
+    margin-left: auto;
+    margin-right: 0;
+}

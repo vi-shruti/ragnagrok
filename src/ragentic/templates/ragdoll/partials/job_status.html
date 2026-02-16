@@ -1,0 +1,510 @@
+<!-- templates/rag/partials/job_status.html - Job status display -->
+<md-elevated-card class="job-status {{ job.status }}">
+  <div class="status-content">
+    <div class="status-header">
+      <div class="status-icon">
+        {% if job.status == 'completed' %}
+          <span class="material-symbols-outlined status-completed">check_circle</span>
+        {% elif job.status == 'failed' %}
+          <span class="material-symbols-outlined status-failed">error</span>
+        {% elif job.status == 'running' %}
+          <md-circular-progress indeterminate four-color class="status-progress"></md-circular-progress>
+        {% elif job.status == 'cancelled' %}
+          <span class="material-symbols-outlined status-cancelled">cancel</span>
+        {% else %}
+          <span class="material-symbols-outlined status-pending">schedule</span>
+        {% endif %}
+      </div>
+      
+      <div class="status-info">
+        <h3 class="status-title">
+          {% if job.status == 'completed' %}
+            Job Completed
+          {% elif job.status == 'failed' %}
+            Job Failed
+          {% elif job.status == 'running' %}
+            Job Running
+          {% elif job.status == 'cancelled' %}
+            Job Cancelled
+          {% else %}
+            Job {{ job.status|title }}
+          {% endif %}
+        </h3>
+        <p class="status-message">
+          {{ job.job_type|title }} - 
+          {% if job.status == 'completed' %}
+            Finished successfully
+          {% elif job.status == 'failed' %}
+            An error occurred during processing
+          {% elif job.status == 'running' %}
+            Currently processing your request
+          {% elif job.status == 'cancelled' %}
+            Processing was cancelled
+          {% else %}
+            Waiting to be processed
+          {% endif %}
+        </p>
+      </div>
+      
+      <div class="status-timestamp">
+        <span class="timestamp-label">
+          {% if job.status == 'completed' %}
+            Completed
+          {% elif job.status == 'failed' %}
+            Failed
+          {% elif job.status == 'running' %}
+            Running
+          {% else %}
+            Started
+          {% endif %}
+        </span>
+        <span class="timestamp-value">
+          {% if job.status == 'completed' and job.completed_at %}
+            {{ job.completed_at|timesince }} ago
+          {% elif job.status == 'failed' and job.completed_at %}
+            {{ job.completed_at|timesince }} ago
+          {% elif job.started_at %}
+            {{ job.started_at|timesince }} ago
+          {% else %}
+            Just now
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    {% if job.progress_percentage is not None %}
+    <div class="progress-section">
+      <div class="progress-header">
+        <span class="progress-label">Progress</span>
+        <span class="progress-value">{{ job.progress_percentage|floatformat:1 }}%</span>
+      </div>
+      
+      <md-linear-progress 
+        value="{{ job.progress_percentage }}" 
+        max="100"
+        class="job-progress-bar">
+      </md-linear-progress>
+      
+      {% if job.processed_items or job.total_items %}
+      <div class="progress-details">
+        <span class="items-processed">
+          {{ job.processed_items|default:0 }} of {{ job.total_items|default:0 }} items processed
+        </span>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Job Details -->
+    <div class="job-details">
+      <div class="detail-chips">
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">fingerprint</span>
+          {{ job.job_id|slice:":8" }}
+        </md-assist-chip>
+        
+        <md-assist-chip>
+          <span slot="icon" class="material-symbols-outlined">category</span>
+          {{ job.job_type|title }}
+        </md-assist-chip>
+        
+        {% if job.priority %}
+        <md-assist-chip class="priority-{{ job.priority }}">
+          <span slot="icon" class="material-symbols-outlined">
+            {% if job.priority == 'high' %}priority_high
+            {% elif job.priority == 'low' %}priority_low
+            {% else %}priority_normal{% endif %}
+          </span>
+          {{ job.priority|title }} Priority
+        </md-assist-chip>
+        {% endif %}
+      </div>
+
+      {% if job.result_summary %}
+      <div class="result-summary">
+        <div class="summary-header">
+          <span class="material-symbols-outlined">summarize</span>
+          <span class="summary-label">Results</span>
+        </div>
+        <div class="summary-content">
+          {% if job.result_summary.processed %}
+          <div class="summary-item">
+            <span class="summary-key">Processed:</span>
+            <span class="summary-value">{{ job.result_summary.processed }}</span>
+          </div>
+          {% endif %}
+          {% if job.result_summary.created %}
+          <div class="summary-item">
+            <span class="summary-key">Created:</span>
+            <span class="summary-value">{{ job.result_summary.created }}</span>
+          </div>
+          {% endif %}
+          {% if job.result_summary.errors %}
+          <div class="summary-item">
+            <span class="summary-key">Errors:</span>
+            <span class="summary-value error">{{ job.result_summary.errors }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Actions -->
+    <div class="job-actions">
+      {% if job.status == 'running' %}
+        <md-outlined-button onclick="refreshJobStatus('{{ job.job_id }}')">
+          <span slot="icon" class="material-symbols-outlined">refresh</span>
+          Refresh
+        </md-outlined-button>
+        
+        {% if job.can_cancel %}
+        <md-text-button onclick="cancelJob('{{ job.job_id }}')" class="cancel-action">
+          <span slot="icon" class="material-symbols-outlined">stop</span>
+          Cancel
+        </md-text-button>
+        {% endif %}
+      {% endif %}
+      
+      <md-text-button onclick="viewJobLogs('{{ job.job_id }}')">
+        <span slot="icon" class="material-symbols-outlined">description</span>
+        View Logs
+      </md-text-button>
+      
+      {% if job.status == 'failed' %}
+      <md-filled-button onclick="retryJob('{{ job.job_id }}')">
+        <span slot="icon" class="material-symbols-outlined">refresh</span>
+        Retry Job
+      </md-filled-button>
+      {% endif %}
+    </div>
+  </div>
+</md-elevated-card>
+
+<style>
+.job-status {
+  margin: 8px 0;
+  transition: all 0.3s ease;
+}
+
+.job-status.completed {
+  --md-elevated-card-container-color: var(--md-sys-color-tertiary-container);
+  border-left: 4px solid var(--md-sys-color-tertiary);
+}
+
+.job-status.failed {
+  --md-elevated-card-container-color: var(--md-sys-color-error-container);
+  border-left: 4px solid var(--md-sys-color-error);
+}
+
+.job-status.running {
+  --md-elevated-card-container-color: var(--md-sys-color-primary-container);
+  border-left: 4px solid var(--md-sys-color-primary);
+}
+
+.job-status.cancelled {
+  --md-elevated-card-container-color: var(--md-sys-color-surface-container);
+  border-left: 4px solid var(--md-sys-color-outline);
+}
+
+.job-status.pending {
+  --md-elevated-card-container-color: var(--md-sys-color-secondary-container);
+  border-left: 4px solid var(--md-sys-color-secondary);
+}
+
+.status-content {
+  padding: 20px;
+}
+
+.status-header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-completed {
+  color: var(--md-sys-color-tertiary);
+  font-size: 24px;
+}
+
+.status-failed {
+  color: var(--md-sys-color-error);
+  font-size: 24px;
+}
+
+.status-cancelled {
+  color: var(--md-sys-color-outline);
+  font-size: 24px;
+}
+
+.status-pending {
+  color: var(--md-sys-color-secondary);
+  font-size: 24px;
+}
+
+.status-progress {
+  --md-circular-progress-size: 24px;
+  --md-circular-progress-active-indicator-color: var(--md-sys-color-primary);
+}
+
+.status-info {
+  min-width: 0;
+}
+
+.status-title {
+  margin: 0 0 4px 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.status-message {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+}
+
+.status-timestamp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.timestamp-label {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.timestamp-value {
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.85rem;
+}
+
+.progress-section {
+  margin-bottom: 16px;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.progress-label {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.progress-value {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+}
+
+.job-progress-bar {
+  --md-linear-progress-track-color: var(--md-sys-color-surface-variant);
+  --md-linear-progress-active-indicator-color: var(--md-sys-color-primary);
+  --md-linear-progress-track-height: 6px;
+  margin-bottom: 8px;
+}
+
+.progress-details {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.items-processed {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8rem;
+}
+
+.job-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.detail-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.priority-high {
+  --md-assist-chip-container-color: var(--md-sys-color-error-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-error-container);
+}
+
+.priority-low {
+  --md-assist-chip-container-color: var(--md-sys-color-surface-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-surface-variant);
+}
+
+.result-summary {
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.summary-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+}
+
+.summary-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summary-key {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+}
+
+.summary-value {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.summary-value.error {
+  color: var(--md-sys-color-error);
+}
+
+.job-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cancel-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-icon-color: var(--md-sys-color-error);
+}
+
+@media (max-width: 768px) {
+  .status-header {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 12px;
+  }
+  
+  .status-timestamp {
+    align-items: center;
+  }
+  
+  .job-actions {
+    flex-direction: column;
+  }
+}
+</style>
+
+<script>
+function refreshJobStatus(jobId) {
+  htmx.ajax('GET', `/rag/jobs/${jobId}/status/`, {
+    target: `.job-status`,
+    swap: 'outerHTML'
+  });
+}
+
+function viewJobLogs(jobId) {
+  window.open(`/rag/jobs/${jobId}/logs/`, '_blank');
+}
+
+function cancelJob(jobId) {
+  if (confirm('Are you sure you want to cancel this job?')) {
+    fetch(`/rag/jobs/${jobId}/cancel/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        showToast('Job cancelled successfully', 'success');
+        setTimeout(() => refreshJobStatus(jobId), 1000);
+      } else {
+        showToast('Failed to cancel job', 'error');
+      }
+    })
+    .catch(error => {
+      console.error('Cancel error:', error);
+      showToast('Failed to cancel job', 'error');
+    });
+  }
+}
+
+function retryJob(jobId) {
+  if (confirm('Retry this job with the same parameters?')) {
+    fetch(`/rag/jobs/${jobId}/retry/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        showToast('Job retry initiated', 'success');
+        location.reload();
+      } else {
+        showToast('Failed to retry job', 'error');
+      }
+    })
+    .catch(error => {
+      console.error('Retry error:', error);
+      showToast('Failed to retry job', 'error');
+    });
+  }
+}
+
+function showToast(message, type) {
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+</script>

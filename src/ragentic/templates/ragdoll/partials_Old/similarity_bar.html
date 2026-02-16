@@ -1,0 +1,9 @@
+<div class="similarity-bar-container" style="display: flex; align-items: center; gap: 8px; width: {{ width }};">
+  <div class="similarity-bar" style="flex: 1; height: 4px; background: var(--md-sys-color-outline-variant); border-radius: 2px; overflow: hidden;">
+    <div class="similarity-fill" 
+         style="height: 100%; width: {{ percentage }}%; background: var(--md-sys-color-primary); transition: width 0.3s ease;"></div>
+  </div>
+  <span class="similarity-score" style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); min-width: 40px; text-align: right;">
+    {{ score|floatformat:3 }}
+  </span>
+</div>

@@ -1,0 +1,532 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+{% block title %}RAGnaGROQ{% endblock title %}
+
+
+{% block body %}
+<header>
+    <md-switch id="theme-toggle"></md-switch>
+
+    <div class="top-app-bar">
+        <md-icon-button id="menu-button">
+            <span class="material-symbols-outlined">menu</span>
+        </md-icon-button>
+        
+        <h1 class="app-bar-title">
+            <span class="material-symbols-outlined">psychology</span>
+            OpenShift RAG Demo
+        </h1>
+        
+        <nav class="navigation-bar">
+            <md-text-button href="{% url 'rag:dashboard' %}">
+                <span class="material-symbols-outlined" slot="icon">dashboard</span>
+                Dashboard
+            </md-text-button>
+            
+            <md-text-button href="{% url 'rag:query_interface' %}">
+                <span class="material-symbols-outlined" slot="icon">search</span>
+                Query
+            </md-text-button>
+            
+            <md-text-button href="{% url 'rag:document_browser' %}">
+                <span class="material-symbols-outlined" slot="icon">library_books</span>
+                Documents
+            </md-text-button>
+            
+            <md-text-button href="{% url 'rag:query_history' %}">
+                <span class="material-symbols-outlined" slot="icon">history</span>
+                History
+            </md-text-button>
+            
+            {% if user.is_authenticated %}
+            <md-menu positioning="popover" id="admin-menu">
+                <md-menu-item onclick="startIngestion()">
+                    <span class="material-symbols-outlined" slot="start">upload</span>
+                    <div slot="headline">Start Ingestion</div>
+                </md-menu-item>
+                <md-menu-item onclick="generateEmbeddings()">
+                    <span class="material-symbols-outlined" slot="start">psychology</span>
+                    <div slot="headline">Generate Embeddings</div>
+                </md-menu-item>
+                <md-menu-item onclick="rebuildIndex()">
+                    <span class="material-symbols-outlined" slot="start">refresh</span>
+                    <div slot="headline">Rebuild Index</div>
+                </md-menu-item>
+            </md-menu>
+            
+            <md-text-button id="admin-menu-button">
+                <span class="material-symbols-outlined" slot="icon">settings</span>
+                Admin
+            </md-text-button>
+            
+            <span style="margin-left: 16px; font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant);">
+                {{ user.username }}
+            </span>
+            {% endif %}
+        </nav>
+    </div>
+
+    <md-icon-button id="menu-button" href="{% url 'rag:dashboard' %}" style="margin-right: auto;">
+        <span class="material-symbols-outlined">home_app_logo</span>
+    </md-icon-button>
+</header>
+
+{% comment %}
+<md-filled-tonal-icon-button href="{% url 'rag:dashboard' %}" style="margin-right: auto;"><md-icon><img src="{% static '/icons/home_app_logo_20dp_E8EAED_FILL0_wght400_GRAD0_opsz20.svg' %}" alt="Home"></md-icon></md-filled-tonal-icon-button>
+
+<nav class="sidegutter navigation-bar">
+    <md-text-button href="{% url 'rag:dashboard' %}">
+        <span class="material-symbols-outlined" slot="icon">dashboard</span>
+        Dashboard
+    </md-text-button>
+    
+    <md-text-button href="{% url 'rag:query_interface' %}">
+        <span class="material-symbols-outlined" slot="icon">search</span>
+        Query
+    </md-text-button>
+    
+    <md-text-button href="{% url 'rag:document_browser' %}">
+        <span class="material-symbols-outlined" slot="icon">library_books</span>
+        Documents
+    </md-text-button>
+    
+    <md-text-button href="{% url 'rag:query_history' %}">
+        <span class="material-symbols-outlined" slot="icon">history</span>
+        History
+    </md-text-button>
+    
+    {% if user.is_authenticated %}
+    <md-menu positioning="popover" id="admin-menu">
+        <md-menu-item onclick="startIngestion()">
+            <span class="material-symbols-outlined" slot="start">upload</span>
+            <div slot="headline">Start Ingestion</div>
+        </md-menu-item>
+        <md-menu-item onclick="generateEmbeddings()">
+            <span class="material-symbols-outlined" slot="start">psychology</span>
+            <div slot="headline">Generate Embeddings</div>
+        </md-menu-item>
+        <md-menu-item onclick="rebuildIndex()">
+            <span class="material-symbols-outlined" slot="start">refresh</span>
+            <div slot="headline">Rebuild Index</div>
+        </md-menu-item>
+    </md-menu>
+    
+    <md-text-button id="admin-menu-button">
+        <span class="material-symbols-outlined" slot="icon">settings</span>
+        Admin
+    </md-text-button>
+    
+    <span style="margin-left: 16px; font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant);">
+        {{ user.username }}
+    </span>
+    {% endif %}
+</nav>
+{% endcomment %}
+
+<main>
+    <div id="loader" class="loader-visible">
+        <md-linear-progress four-color indeterminate></md-linear-progress>
+    </div>
+    
+    <div id="main-content" style="display: none;">
+        {% block main %}
+
+        {% endblock main %}
+
+        <!-- Job Status Dialog -->
+        <md-dialog id="jobStatusDialog">
+            <div slot="headline">Job Status</div>
+            <div slot="content" id="jobStatusContent">
+                <!-- Job status content will be loaded here -->
+            </div>
+            <div slot="actions">
+                <md-text-button form="jobStatusDialog" value="close">Close</md-text-button>
+            </div>
+        </md-dialog>
+
+        <div id="content-end"></div>
+    </div>
+
+</main>
+
+{% endblock body %}
+
+{% block extrascripts %}
+<!-- Theme Switching Script -->
+<script>
+    ///////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////// THEMING //////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////
+    
+    const htmlElement = document.documentElement;
+    const bodyElement = document.body;
+    let themeSwitch;
+    
+    function setTheme(theme) {
+        // console.log(`Setting theme to: ${theme}`);
+        
+        // Update HTML data-theme attribute
+        htmlElement.setAttribute('data-theme', theme);
+        
+        // Update body classes
+        bodyElement.classList.remove('dark', 'light');
+        bodyElement.classList.add(theme);
+        
+        // Save to localStorage
+        localStorage.setItem('theme', theme);
+        
+        // Update switch state
+        updateSwitchState(theme);
+        
+        // console.log(`Theme applied: ${theme}`);
+    }
+    
+    function updateSwitchState(theme) {
+        if (themeSwitch) {
+            // For dark theme, switch should be OFF (not selected)
+            // For light theme, switch should be ON (selected)
+            if (theme === 'light') {
+                themeSwitch.setAttribute('selected', '');
+            } else {
+                themeSwitch.removeAttribute('selected');
+            }
+        }
+    }
+    
+    function initializeTheme() {
+        // console.log('Initializing theme...');
+        
+        // Get theme switch element
+        themeSwitch = document.querySelector('#theme-toggle');
+        
+        if (!themeSwitch) {
+            console.warn('Theme switch not found');
+            return;
+        }
+        
+        // Determine initial theme
+        const savedTheme = localStorage.getItem('theme');
+        const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+        
+        let initialTheme;
+        
+        if (savedTheme && (savedTheme === 'dark' || savedTheme === 'light')) {
+            // Use saved theme
+            initialTheme = savedTheme;
+            // console.log(`Using saved theme: ${initialTheme}`);
+        } else if (prefersDarkScheme.matches) {
+            // User prefers dark theme
+            initialTheme = 'dark';
+            // console.log('Using system preference: dark');
+        } else {
+            // Default to dark (as per your requirement)
+            initialTheme = 'dark';
+            // console.log('Using default theme: dark');
+        }
+        
+        // Apply initial theme
+        setTheme(initialTheme);
+        
+        // Set up theme switch event listener
+        themeSwitch.addEventListener('click', function() {
+            // console.log('Theme switch clicked');
+            
+            const currentTheme = htmlElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            
+            // console.log(`Switching from ${currentTheme} to ${newTheme}`);
+            setTheme(newTheme);
+        });
+        
+        // console.log('Theme initialization complete');
+    }
+    
+    // Listen for system theme changes
+    function setupSystemThemeListener() {
+        const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+        
+        prefersDarkScheme.addEventListener('change', function(e) {
+            // Only auto-switch if no theme is saved (user hasn't made a choice)
+            const savedTheme = localStorage.getItem('theme');
+            if (!savedTheme) {
+                const newTheme = e.matches ? 'dark' : 'light';
+                // console.log(`System theme changed to: ${newTheme}`);
+                setTheme(newTheme);
+            }
+        });
+    }
+    
+    // Initialize everything when DOM is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeTheme();
+            setupSystemThemeListener();
+        });
+    } else {
+        // DOM is already ready
+        initializeTheme();
+        setupSystemThemeListener();
+    }
+    
+    // Debug function
+    // window.debugTheme = function() {
+    //     // console.log('=== Theme Debug Info ===');
+    //     // console.log('HTML data-theme:', htmlElement.getAttribute('data-theme'));
+    //     // console.log('Body classes:', bodyElement.className);
+    //     // console.log('Saved theme:', localStorage.getItem('theme'));
+    //     // console.log('System prefers dark:', window.matchMedia('(prefers-color-scheme: dark)').matches);
+    //     // console.log('Switch selected:', themeSwitch?.hasAttribute('selected'));
+    // };
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const loader = document.getElementById('loader');
+        const content = document.getElementById('main-content');
+
+        // Initially ensure the loader is visible and the content is hidden.
+        loader.style.display = 'flex';
+        content.style.display = 'none';
+
+        // Function to hide loader and show content.
+        function showContent() {
+            loader.style.display = 'none';
+            content.style.display = 'block';
+        }
+
+        // Use MutationObserver to detect when the marker is present in #content.
+        const observer = new MutationObserver((mutations, obs) => {
+            if (content.querySelector('#content-end')) {
+                showContent();
+                obs.disconnect();
+            }
+        });
+
+        observer.observe(content, { childList: true, subtree: true });
+
+        // Fallback: When all window resources have loaded, make sure the content is shown.
+        window.addEventListener('load', showContent);
+    });
+</script>
+
+<script>
+    // Initialize menu
+    const menuButton = document.getElementById('admin-menu-button');
+    const menu = document.getElementById('admin-menu');
+    
+    if (menuButton && menu) {
+        menuButton.addEventListener('click', () => {
+            menu.anchor = menuButton;
+            menu.open = !menu.open;
+        });
+    }
+    
+    // Dialog handling
+    const dialog = document.getElementById('jobStatusDialog');
+    
+    // HTMX configuration
+    // htmx.config.responseHandling = [
+    //     {code:".*", swap: true},
+    //     {code:"[23]..", swap: true},
+    //     {code:"[45]..", swap: true, error:true}
+    // ];
+
+    // CSRF token for AJAX requests
+    function getCsrfToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+
+    // Admin functions
+    function startIngestion() {
+        if (confirm('This will start document ingestion. Continue?')) {
+            fetch('{% url "rag:start_ingestion" %}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCsrfToken(),
+                    'HX-Request': 'true'
+                }
+            })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('jobStatusContent').innerHTML = html;
+                dialog.open = true;
+            });
+        }
+    }
+
+    function generateEmbeddings() {
+        if (confirm('This will generate embeddings for all sections. Continue?')) {
+            fetch('{% url "rag:start_embedding_generation" %}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCsrfToken(),
+                    'HX-Request': 'true'
+                }
+            })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('jobStatusContent').innerHTML = html;
+                dialog.open = true;
+            });
+        }
+    }
+
+    function rebuildIndex() {
+        if (confirm('This will rebuild the vector index. Continue?')) {
+            fetch('{% url "rag:rebuild_vector_index" %}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCsrfToken(),
+                    'HX-Request': 'true'
+                }
+            })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('jobStatusContent').innerHTML = html;
+                dialog.open = true;
+            });
+        }
+    }
+
+    // Question selection
+    function selectQuestion(question) {
+        const queryInput = document.getElementById('queryInput');
+        if (queryInput) {
+            queryInput.value = question;
+            queryInput.focus();
+        }
+    }
+
+    // Auto-resize textarea
+    function autoResize(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = textarea.scrollHeight + 'px';
+    }
+
+    // Clear query
+    function clearQuery() {
+        const queryInput = document.getElementById('queryInput');
+        if (queryInput) {
+            queryInput.value = '';
+            document.getElementById('queryResults').innerHTML = '';
+            queryInput.focus();
+        }
+    }
+</script>
+{% block morescripts %}
+{% endblock morescripts %}
+{% endblock extrascripts %}
+
+    
+{% comment %}
+<!-- THEME -->
+<script>
+    ///////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////// THEMING //////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////
+    const themeToggle = document.getElementById('theme-toggle');
+    // const htmlElement = document.documentElement;
+
+    function setTheme(theme) {
+        htmlElement.setAttribute('data-theme', theme);
+        // Check if the body already has the class 'dark-theme'
+        // if (document.body.classList.contains('dark')) {
+        if (theme == "light") {
+            // If it does, remove it and add 'light-theme'
+            document.body.classList.remove('dark');
+            document.body.classList.add('light');
+        }
+        //else if (document.body.classList.contains('light')) {
+        else if (theme == "dark") {
+            // If it doesn't, remove 'light-theme' and add 'dark-theme'
+            document.body.classList.remove('light');
+            document.body.classList.add('dark');
+        }
+        // else {
+            // If it doesn't, add 'dark-theme'
+        //    document.body.classList.add('dark');
+        // }
+        localStorage.setItem('theme', theme);
+        //   updateToggleIcon(theme);
+    }
+
+    // function updateToggleIcon(theme) {
+    //   const icon = themeToggle.querySelector('md-icon');
+    //   icon.textContent = theme === 'dark' ? 'light_mode' : 'dark_mode';
+    // }
+
+    // themeToggle.addEventListener('click', () => {
+    //     const currentTheme = htmlElement.getAttribute('data-theme');
+    //     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        
+    //     setTheme(newTheme);
+    // });
+
+    const theme_switch = document.querySelector('md-switch');
+
+    theme_switch.addEventListener('click', function() {
+        // Toggle the 'selected' attribute
+        if (this.hasAttribute('selected')) {
+            this.removeAttribute('selected');
+        } else {
+            this.setAttribute('selected', '');
+        }
+
+        const currentTheme = htmlElement.getAttribute('data-theme');
+        // const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        
+        setTheme(newTheme);
+
+        // Optional: You can also toggle a custom class if needed
+        // this.classList.toggle('is-selected');
+
+        // Optional: Perform any additional actions based on the new state
+        // if (this.hasAttribute('selected')) {
+            // Perform action for ON state
+        // } else {
+            // Perform action for OFF state
+        // }
+    });
+
+    // Set initial theme
+    // const savedTheme = localStorage.getItem('theme') || 'light';
+    // setTheme(savedTheme);
+
+    // Function to initialize the theme
+    function initializeTheme() {
+        const savedTheme = localStorage.getItem('theme')|| 'dark';
+        const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+        if (savedTheme) {
+            setTheme(savedTheme);
+            }
+        else if (prefersDarkScheme.matches) {
+            setTheme('dark');
+        } else {
+            setTheme('light');
+        }
+    }
+
+    // Initialize the theme when the DOM is fully loaded
+    document.addEventListener('DOMContentLoaded', initializeTheme);
+</script>
+
+
+
+    // Auto-detect theme preference
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+    }
+    
+    // Listen for theme changes
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+        if (e.matches) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    });
+{% endcomment %}

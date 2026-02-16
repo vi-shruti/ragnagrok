@@ -1,0 +1,389 @@
+<!-- templates/rag/partials/query_error.html - Query error partial for HTMX -->
+<md-elevated-card class="query-result error">
+  <div class="error-content">
+    <div class="error-header">
+      <div class="error-icon">
+        <span class="material-symbols-outlined">error_outline</span>
+      </div>
+      <div class="error-info">
+        <h3 class="error-title">Query Error</h3>
+        <p class="error-message">Unable to process your question</p>
+      </div>
+    </div>
+
+    {% if error.query %}
+    <div class="query-display">
+      <div class="query-label">
+        <span class="material-symbols-outlined">help</span>
+        Your Question
+      </div>
+      <md-outlined-card class="query-card">
+        <div class="query-text">{{ error.query }}</div>
+      </md-outlined-card>
+    </div>
+    {% endif %}
+
+    <div class="error-details">
+      <md-outlined-card class="error-detail-card">
+        <div class="detail-content">
+          <div class="detail-header">
+            <span class="material-symbols-outlined">info</span>
+            <span class="detail-label">Error Details</span>
+          </div>
+          <div class="detail-text">{{ error.message|default:"An unexpected error occurred while processing your query." }}</div>
+        </div>
+      </md-outlined-card>
+    </div>
+
+    {% if error.suggestions %}
+    <div class="error-suggestions">
+      <div class="suggestions-header">
+        <span class="material-symbols-outlined">lightbulb</span>
+        <span class="suggestions-label">Try These Instead</span>
+      </div>
+      <md-list class="suggestions-list">
+        {% for suggestion in error.suggestions %}
+        <md-list-item 
+          type="button" 
+          onclick="retryWithSuggestion('{{ suggestion|escapejs }}')"
+          class="suggestion-item">
+          <div slot="headline">{{ suggestion }}</div>
+          <span slot="end" class="material-symbols-outlined">send</span>
+        </md-list-item>
+        {% endfor %}
+      </md-list>
+    </div>
+    {% endif %}
+
+    <div class="error-actions">
+      <md-filled-button onclick="retryQuery()">
+        <span slot="icon" class="material-symbols-outlined">refresh</span>
+        Try Again
+      </md-filled-button>
+      
+      <md-outlined-button onclick="modifyQuery()">
+        <span slot="icon" class="material-symbols-outlined">edit</span>
+        Modify Question
+      </md-outlined-button>
+      
+      <md-text-button onclick="reportError()">
+        <span slot="icon" class="material-symbols-outlined">bug_report</span>
+        Report Issue
+      </md-text-button>
+    </div>
+
+    <!-- Troubleshooting Tips -->
+    <div class="troubleshooting-tips">
+      <div class="tips-header">
+        <span class="material-symbols-outlined">tips_and_updates</span>
+        <span class="tips-label">Troubleshooting Tips</span>
+      </div>
+      
+      <div class="tips-content">
+        <div class="tip-item">
+          <span class="material-symbols-outlined">check</span>
+          <span class="tip-text">Make sure your question is specific and clear</span>
+        </div>
+        <div class="tip-item">
+          <span class="material-symbols-outlined">check</span>
+          <span class="tip-text">Try rephrasing using different keywords</span>
+        </div>
+        <div class="tip-item">
+          <span class="material-symbols-outlined">check</span>
+          <span class="tip-text">Focus on OpenShift-related topics</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</md-elevated-card>
+
+<style>
+.query-result.error {
+  --md-elevated-card-container-color: var(--md-sys-color-error-container);
+  border: 1px solid var(--md-sys-color-error);
+  margin: 24px 0;
+}
+
+.error-content {
+  padding: 24px;
+}
+
+.error-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.error-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+
+.error-icon .material-symbols-outlined {
+  font-size: 24px;
+}
+
+.error-info {
+  flex: 1;
+}
+
+.error-title {
+  margin: 0 0 4px 0;
+  color: var(--md-sys-color-on-error-container);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.error-message {
+  margin: 0;
+  color: var(--md-sys-color-on-error-container);
+  opacity: 0.8;
+}
+
+.query-display {
+  margin-bottom: 20px;
+}
+
+.query-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--md-sys-color-on-error-container);
+  font-weight: 500;
+}
+
+.query-card {
+  --md-outlined-card-outline-color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-surface);
+}
+
+.query-text {
+  padding: 16px;
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+}
+
+.error-details {
+  margin-bottom: 20px;
+}
+
+.error-detail-card {
+  --md-outlined-card-outline-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-surface);
+}
+
+.detail-content {
+  padding: 16px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
+.detail-text {
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+}
+
+.error-suggestions {
+  margin-bottom: 20px;
+}
+
+.suggestions-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--md-sys-color-on-error-container);
+  font-weight: 500;
+}
+
+.suggestions-list {
+  background: var(--md-sys-color-surface);
+  border-radius: 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.suggestion-item {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.suggestion-item:hover {
+  background: var(--md-sys-color-surface-container);
+}
+
+.error-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  justify-content: center;
+}
+
+.error-actions md-filled-button {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+}
+
+.troubleshooting-tips {
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.tips-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+}
+
+.tips-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tip-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tip-item .material-symbols-outlined {
+  color: var(--md-sys-color-tertiary);
+  font-size: 1.2rem;
+}
+
+.tip-text {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+  .error-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  
+  .error-actions {
+    flex-direction: column;
+  }
+  
+  .tip-item {
+    align-items: flex-start;
+  }
+}
+</style>
+
+<script>
+function retryQuery() {
+  // Get the original query from the form or stored value
+  const queryInput = document.getElementById('queryInput');
+  if (queryInput && queryInput.value) {
+    // Resubmit the form
+    document.getElementById('queryForm').dispatchEvent(new Event('submit'));
+  } else {
+    // Focus on query input for user to retry
+    if (queryInput) {
+      queryInput.focus();
+    }
+  }
+}
+
+function retryWithSuggestion(suggestion) {
+  const queryInput = document.getElementById('queryInput');
+  if (queryInput) {
+    queryInput.value = suggestion;
+    // Scroll to and focus the input
+    queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    queryInput.focus();
+    // Optionally auto-submit
+    setTimeout(() => {
+      document.getElementById('queryForm').dispatchEvent(new Event('submit'));
+    }, 500);
+  }
+}
+
+function modifyQuery() {
+  const queryInput = document.getElementById('queryInput');
+  if (queryInput) {
+    queryInput.focus();
+    queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Select all text for easy editing
+    queryInput.select();
+  }
+}
+
+function reportError() {
+  const errorData = {
+    query: '{{ error.query|escapejs }}',
+    error_message: '{{ error.message|escapejs }}',
+    timestamp: new Date().toISOString(),
+    user_agent: navigator.userAgent,
+    url: window.location.href
+  };
+  
+  fetch('/rag/errors/report/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+    },
+    body: JSON.stringify(errorData)
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      showToast('Error reported successfully. Thank you for helping us improve!', 'success');
+    } else {
+      showToast('Failed to report error. Please try again later.', 'error');
+    }
+  })
+  .catch(error => {
+    console.error('Error reporting failed:', error);
+    showToast('Failed to report error. Please try again later.', 'error');
+  });
+}
+
+function showToast(message, type) {
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+    max-width: 400px;
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 5000);
+}
+</script>

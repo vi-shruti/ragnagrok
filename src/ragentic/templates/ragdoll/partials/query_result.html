@@ -1,0 +1,599 @@
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+<md-elevated-card class="query-result success">
+  <div class="result-content">
+    <!-- Query Header -->
+    <div class="query-header">
+      <div class="query-info">
+        <h3 class="query-title">
+          <span class="material-symbols-outlined">help</span>
+          Your Question
+        </h3>
+        <md-outlined-card class="query-display">
+          <div class="query-text">{{ result.query }}</div>
+        </md-outlined-card>
+      </div>
+      
+      <div class="query-meta">
+        <md-assist-chip class="timing-chip">
+          <span slot="icon" class="material-symbols-outlined">schedule</span>
+          {{ result.processing_time|format_duration }}
+        </md-assist-chip>
+      </div>
+    </div>
+
+    <md-divider></md-divider>
+
+    <!-- Response Section -->
+    <div class="response-section">
+      <div class="response-header">
+        <h3 class="response-title">
+          <span class="material-symbols-outlined">psychology</span>
+          Response
+        </h3>
+        
+        <!-- Source Badge -->
+        {% if result.source == 'cache' %}
+        <md-assist-chip class="source-cache">
+          <span slot="icon" class="material-symbols-outlined">cached</span>
+          From Cache
+        </md-assist-chip>
+        {% elif result.source == 'rag' %}
+        <md-assist-chip class="source-rag">
+          <span slot="icon" class="material-symbols-outlined">auto_awesome</span>
+          AI Generated
+        </md-assist-chip>
+        {% else %}
+        <md-assist-chip class="source-direct">
+          <span slot="icon" class="material-symbols-outlined">direct</span>
+          Direct Response
+        </md-assist-chip>
+        {% endif %}
+      </div>
+
+      <md-outlined-card class="response-display">
+        <div class="response-text">{{ result.response|linebreaks }}</div>
+      </md-outlined-card>
+
+      <!-- Response Actions -->
+      <div class="response-actions">
+        <md-text-button onclick="copyResponse()">
+          <span slot="icon" class="material-symbols-outlined">content_copy</span>
+          Copy
+        </md-text-button>
+        
+        <md-text-button onclick="shareResult()">
+          <span slot="icon" class="material-symbols-outlined">share</span>
+          Share
+        </md-text-button>
+        
+        <md-text-button onclick="rateResponse('helpful')">
+          <span slot="icon" class="material-symbols-outlined">thumb_up</span>
+          Helpful
+        </md-text-button>
+        
+        <md-text-button onclick="rateResponse('not_helpful')">
+          <span slot="icon" class="material-symbols-outlined">thumb_down</span>
+          Not Helpful
+        </md-text-button>
+      </div>
+    </div>
+
+    <!-- Retrieved Sections -->
+    {% if result.retrieved_sections %}
+    <div class="sources-section">
+      <div class="sources-header">
+        <h3 class="sources-title">
+          <span class="material-symbols-outlined">library_books</span>
+          Sources ({{ result.retrieved_sections|length }})
+        </h3>
+        
+        <div class="sources-actions">
+          <md-text-button onclick="toggleSourcesExpanded()">
+            <span slot="icon" class="material-symbols-outlined" id="expandIcon">expand_more</span>
+            <span id="expandText">Show Details</span>
+          </md-text-button>
+        </div>
+      </div>
+
+      <div class="sources-list" id="sourcesList">
+        {% for section in result.retrieved_sections %}
+        <div class="source-item" data-section-id="{{ section.section.section_id }}">
+          <div class="source-basic">
+            <div class="source-info">
+              <div class="source-title">
+                <span class="source-rank">#{{ forloop.counter }}</span>
+                <span class="source-name">{{ section.section.title|truncatechars:60 }}</span>
+              </div>
+              <div class="source-path">{{ section.section.source.file_path|truncatechars:50 }}</div>
+            </div>
+            
+            <div class="source-meta">
+              <md-assist-chip class="product-chip">
+                {{ section.section.source.product_type }}
+              </md-assist-chip>
+              
+              {% include 'rag/partials/similarity_bar.html' with similarity_score=section.similarity_score %}
+            </div>
+          </div>
+          
+          <div class="source-details" style="display: none;">
+            <div class="source-content">
+              <div class="content-preview">
+                {{ section.section.content|truncatechars:200 }}
+              </div>
+              
+              <div class="source-stats">
+                <md-assist-chip>
+                  <span slot="icon" class="material-symbols-outlined">article</span>
+                  {{ section.section.word_count }} words
+                </md-assist-chip>
+                
+                <md-assist-chip>
+                  <span slot="icon" class="material-symbols-outlined">format_list_numbered</span>
+                  Level {{ section.section.heading_level }}
+                </md-assist-chip>
+                
+                {% if section.section.anchor %}
+                <md-assist-chip>
+                  <span slot="icon" class="material-symbols-outlined">tag</span>
+                  {{ section.section.anchor }}
+                </md-assist-chip>
+                {% endif %}
+              </div>
+            </div>
+            
+            <div class="source-actions">
+              <md-text-button onclick="viewFullSection('{{ section.section.section_id }}')">
+                <span slot="icon" class="material-symbols-outlined">visibility</span>
+                View Full
+              </md-text-button>
+              
+              <md-text-button onclick="viewDocument('{{ section.section.source.source_id }}')">
+                <span slot="icon" class="material-symbols-outlined">description</span>
+                View Document
+              </md-text-button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Related Questions -->
+    {% if related_questions %}
+    <div class="related-section">
+      <div class="related-header">
+        <h3 class="related-title">
+          <span class="material-symbols-outlined">quiz</span>
+          Related Questions
+        </h3>
+      </div>
+      
+      <md-list class="related-list">
+        {% for question in related_questions %}
+        <md-list-item 
+          type="button" 
+          onclick="askRelatedQuestion('{{ question|escapejs }}')"
+          class="related-item">
+          <div slot="headline">{{ question }}</div>
+          <span slot="end" class="material-symbols-outlined">arrow_forward</span>
+        </md-list-item>
+        {% endfor %}
+      </md-list>
+    </div>
+    {% endif %}
+  </div>
+</md-elevated-card>
+
+<style>
+.query-result.success {
+  --md-elevated-card-container-color: var(--md-sys-color-tertiary-container);
+  border: 1px solid var(--md-sys-color-tertiary);
+  margin: 24px 0;
+}
+
+.result-content {
+  padding: 24px;
+}
+
+.query-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.query-info {
+  flex: 1;
+}
+
+.query-title {
+  margin: 0 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.query-display {
+  --md-outlined-card-outline-color: var(--md-sys-color-tertiary);
+  background: var(--md-sys-color-surface);
+}
+
+.query-text {
+  padding: 16px;
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+  font-size: 0.95rem;
+}
+
+.query-meta {
+  display: flex;
+  align-items: center;
+}
+
+.timing-chip {
+  --md-assist-chip-container-color: var(--md-sys-color-secondary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-secondary-container);
+}
+
+.response-section {
+  margin: 20px 0;
+}
+
+.response-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 16px;
+}
+
+.response-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.source-cache {
+  --md-assist-chip-container-color: var(--md-sys-color-primary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-primary-container);
+}
+
+.source-rag {
+  --md-assist-chip-container-color: var(--md-sys-color-tertiary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.source-direct {
+  --md-assist-chip-container-color: var(--md-sys-color-secondary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-secondary-container);
+}
+
+.response-display {
+  --md-outlined-card-outline-color: var(--md-sys-color-tertiary);
+  background: var(--md-sys-color-surface);
+  margin-bottom: 16px;
+}
+
+.response-text {
+  padding: 20px;
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.6;
+  font-size: 1rem;
+}
+
+.response-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sources-section {
+  margin: 24px 0;
+}
+
+.sources-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.sources-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.source-item {
+  background: var(--md-sys-color-surface);
+  border-radius: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  transition: all 0.2s ease;
+}
+
+.source-item:hover {
+  border-color: var(--md-sys-color-outline);
+  box-shadow: var(--md-sys-elevation-level1);
+}
+
+.source-basic {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  gap: 16px;
+}
+
+.source-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.source-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.source-rank {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  min-width: 24px;
+  text-align: center;
+}
+
+.source-name {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+.source-path {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.85rem;
+}
+
+.source-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.product-chip {
+  --md-assist-chip-container-color: var(--md-sys-color-secondary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-secondary-container);
+}
+
+.source-details {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding: 16px;
+}
+
+.source-content {
+  margin-bottom: 16px;
+}
+
+.content-preview {
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.5;
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
+.source-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.source-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.related-section {
+  margin: 24px 0 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.related-header {
+  margin-bottom: 16px;
+}
+
+.related-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.related-list {
+  background: var(--md-sys-color-surface);
+  border-radius: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.related-item {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.related-item:hover {
+  background: var(--md-sys-color-surface-container);
+}
+
+@media (max-width: 768px) {
+  .query-header,
+  .response-header,
+  .sources-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  
+  .source-basic {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  
+  .source-meta {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  
+  .response-actions,
+  .source-actions {
+    flex-direction: column;
+  }
+}
+</style>
+
+<script>
+let sourcesExpanded = false;
+
+function copyResponse() {
+  const responseText = document.querySelector('.response-text').textContent;
+  navigator.clipboard.writeText(responseText).then(() => {
+    showToast('Response copied to clipboard', 'success');
+  }).catch(() => {
+    showToast('Failed to copy response', 'error');
+  });
+}
+
+function shareResult() {
+  const queryText = document.querySelector('.query-text').textContent;
+  const responseText = document.querySelector('.response-text').textContent;
+  
+  const shareData = `Q: ${queryText}\n\nA: ${responseText}`;
+  
+  if (navigator.share) {
+    navigator.share({
+      title: 'OpenShift RAG Query Result',
+      text: shareData,
+    });
+  } else {
+    navigator.clipboard.writeText(shareData).then(() => {
+      showToast('Query and response copied to clipboard', 'success');
+    });
+  }
+}
+
+function rateResponse(rating) {
+  const queryId = '{{ result.query_id }}';
+  
+  fetch('/rag/rate/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+    },
+    body: JSON.stringify({
+      query_id: queryId,
+      rating: rating
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      showToast('Thank you for your feedback!', 'success');
+    } else {
+      showToast('Failed to submit rating', 'error');
+    }
+  })
+  .catch(error => {
+    console.error('Rating error:', error);
+    showToast('Failed to submit rating', 'error');
+  });
+}
+
+function toggleSourcesExpanded() {
+  const sourcesList = document.getElementById('sourcesList');
+  const expandIcon = document.getElementById('expandIcon');
+  const expandText = document.getElementById('expandText');
+  const sourceDetails = document.querySelectorAll('.source-details');
+  
+  sourcesExpanded = !sourcesExpanded;
+  
+  sourceDetails.forEach(detail => {
+    detail.style.display = sourcesExpanded ? 'block' : 'none';
+  });
+  
+  expandIcon.textContent = sourcesExpanded ? 'expand_less' : 'expand_more';
+  expandText.textContent = sourcesExpanded ? 'Hide Details' : 'Show Details';
+}
+
+function viewFullSection(sectionId) {
+  window.open(`/rag/sections/${sectionId}/`, '_blank');
+}
+
+function viewDocument(sourceId) {
+  window.open(`/rag/documents/${sourceId}/`, '_blank');
+}
+
+function askRelatedQuestion(question) {
+  const queryInput = document.getElementById('queryInput');
+  if (queryInput) {
+    queryInput.value = question;
+    queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    queryInput.focus();
+  }
+}
+
+function showToast(message, type) {
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+</script>

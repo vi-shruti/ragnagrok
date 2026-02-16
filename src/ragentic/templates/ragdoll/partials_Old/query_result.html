@@ -1,0 +1,187 @@
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+<div class="query-result" style="margin: 24px 0; max-width: 100%;">
+    <!-- Query Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+        <div style="flex: 1;">
+            <h3 style="margin: 0 0 8px 0; display: flex; align-items: center; gap: 8px; color: var(--md-sys-color-on-surface);">
+                <span class="material-symbols-outlined">help</span>
+                Your Question
+            </h3>
+            <div class="surface-card" style="padding: 12px; font-size: 0.9rem;">
+                {{ result.query }}
+            </div>
+        </div>
+        <div style="text-align: right; margin-left: 16px;">
+            <span class="assist-chip">
+                <span class="material-symbols-outlined" style="font-size: 14px;">schedule</span>
+                {{ result.processing_time|format_duration }}
+            </span>
+        </div>
+    </div>
+
+    <md-divider style="margin: 16px 0;"></md-divider>
+
+    <!-- Response Section -->
+    <div style="margin-bottom: 16px; max-width: 100%;">
+        <div style="display: flex; align-items: center; margin-bottom: 12px; gap: 12px;">
+            <h3 style="margin: 0; display: flex; align-items: center; gap: 8px; color: var(--md-sys-color-on-surface);">
+                <span class="material-symbols-outlined">psychology</span>
+                Response
+            </h3>
+            
+            <!-- Source Badge -->
+            {% if result.source == 'cache' %}
+                <span class="assist-chip" style="background-color: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container);">
+                    <span class="material-symbols-outlined" style="font-size: 14px;">memory</span>
+                    Cached
+                </span>
+            {% elif result.source == 'rag' %}
+                <span class="assist-chip" style="background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);">
+                    <span class="material-symbols-outlined" style="font-size: 14px;">auto_awesome</span>
+                    RAG Generated
+                </span>
+            {% elif result.source == 'no_context' %}
+                <span class="assist-chip" style="background-color: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container);">
+                    <span class="material-symbols-outlined" style="font-size: 14px;">warning</span>
+                    No Context
+                </span>
+            {% endif %}
+        </div>
+        
+        <div class="surface-card" style="background-color: var(--md-sys-color-surface-container-high); padding: 16px; line-height: 1.6;">
+            {{ result.response|linebreaks }}
+        </div>
+    </div>
+
+    <!-- Source Documents -->
+    {% if result.retrieved_sections %}
+    <div style="margin-bottom: 16px;">
+        <h3 style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px; color: var(--md-sys-color-on-surface);">
+            <span class="material-symbols-outlined">library_books</span>
+            Source Documents ({{ result.retrieved_sections|length }})
+        </h3>
+        
+        <!-- Sources List -->
+        {% for section in result.retrieved_sections %}
+        <div class="surface-card" style="margin-bottom: 12px;">
+            <!-- Expandable trigger -->
+            <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 4px;" 
+                 onclick="toggleSourceDetails({{ forloop.counter }})">
+                <div style="flex: 1;">
+                    <div style="font-weight: 500; margin-bottom: 4px;">
+                        {{ section.title }}
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="filter-chip selected" style="background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);">
+                            Similarity: {{ section.similarity_score|floatformat:3 }}
+                        </span>
+                        <span class="filter-chip">
+                            {{ section.product_type }}
+                        </span>
+                    </div>
+                </div>
+                <md-icon-button id="expand-icon-{{ forloop.counter }}">
+                    <span class="material-symbols-outlined">expand_more</span>
+                </md-icon-button>
+            </div>
+            
+            <!-- Expandable content -->
+            <div id="source-details-{{ forloop.counter }}" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--md-sys-color-outline-variant);">
+                <div style="font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant); margin-bottom: 8px;">
+                    <strong>Source:</strong> {{ section.source_path }}
+                </div>
+                <div style="font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant); margin-bottom: 8px;">
+                    <strong>Content Preview:</strong>
+                </div>
+                <div class="surface-card" style="background-color: var(--md-sys-color-surface-container); padding: 12px; border-left: 3px solid var(--md-sys-color-primary); font-size: 0.875rem; line-height: 1.5;">
+                    {{ section.content_preview|linebreaks }}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Footer Actions -->
+    <md-divider style="margin: 16px 0;"></md-divider>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        {% if result.query_id %}
+        <div style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant); display: flex; align-items: center; gap: 8px;">
+            Query ID: {{ result.query_id }}
+            <md-icon-button onclick="copyToClipboard('{{ result.query_id }}')" title="Copy Query ID">
+                <span class="material-symbols-outlined">content_copy</span>
+            </md-icon-button>
+        </div>
+        {% endif %}
+        
+        <div>
+            <md-outlined-button onclick="clearQuery()">
+                Ask Another Question
+            </md-outlined-button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleSourceDetails(index) {
+        const details = document.getElementById(`source-details-${index}`);
+        const icon = document.getElementById(`expand-icon-${index}`);
+        const iconSpan = icon.querySelector('.material-symbols-outlined');
+        
+        if (details.style.display === 'none') {
+            details.style.display = 'block';
+            iconSpan.textContent = 'expand_less';
+        } else {
+            details.style.display = 'none';
+            iconSpan.textContent = 'expand_more';
+        }
+    }
+
+    function copyToClipboard(text) {
+        navigator.clipboard.writeText(text).then(function() {
+            // Show snackbar notification - you could implement a Material 3 snackbar here
+            showSnackbar('Query ID copied to clipboard!');
+        });
+    }
+    
+    function showSnackbar(message) {
+        // Simple snackbar implementation
+        const snackbar = document.createElement('div');
+        snackbar.style.cssText = `
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--md-sys-color-inverse-surface);
+            color: var(--md-sys-color-inverse-on-surface);
+            padding: 12px 24px;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            z-index: 1000;
+            animation: slideUp 0.3s ease;
+        `;
+        snackbar.textContent = message;
+        
+        document.body.appendChild(snackbar);
+        
+        // Remove after 4 seconds
+        setTimeout(() => {
+            snackbar.remove();
+        }, 4000);
+    }
+</script>
+
+<style>
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateX(-50%) translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    }
+</style>

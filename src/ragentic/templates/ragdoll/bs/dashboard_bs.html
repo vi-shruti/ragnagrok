@@ -1,0 +1,209 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block main %}
+
+<h1 class="page-title">
+    <span class="material-symbols-outlined">dashboard</span>
+    System Dashboard
+</h1>
+
+<!-- Statistics Cards -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-title">
+            <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">library_books</span>
+            Documents
+        </div>
+        <div class="stat-value">{{ total_documents }}</div>
+        <div class="stat-subtitle">Total source files</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-title">
+            <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">article</span>
+            Sections
+        </div>
+        <div class="stat-value">{{ total_sections }}</div>
+        <div class="stat-subtitle">Document sections</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-title">
+            <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">psychology</span>
+            Embeddings
+        </div>
+        <div class="stat-value">{{ sections_with_embeddings }}</div>
+        <div class="stat-subtitle">Sections with embeddings</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-title">
+            <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">work</span>
+            Active Jobs
+        </div>
+        <div class="stat-value">{{ active_jobs }}</div>
+        <div class="stat-subtitle">Background processes</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px;">
+    <!-- Product Distribution -->
+    <div class="surface-card-elevated">
+        <h2 class="section-title">
+            <span class="material-symbols-outlined">pie_chart</span>
+            Product Distribution
+        </h2>
+        
+        {% if product_stats %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Product Type</th>
+                    <th style="text-align: right;">Documents</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for stat in product_stats %}
+                <tr>
+                    <td>
+                        <span class="filter-chip">{{ stat.product_type }}</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <strong>{{ stat.count }}</strong>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="text-align: center; padding: 32px; color: var(--md-sys-color-on-surface-variant);">
+            No documents ingested yet
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Recent Queries -->
+    <div class="surface-card-elevated">
+        <h2 class="section-title">
+            <span class="material-symbols-outlined">history</span>
+            Recent Queries
+        </h2>
+        
+        {% if recent_queries %}
+        <div class="surface-list">
+            {% for query in recent_queries %}
+            <div class="list-item">
+                <div class="list-item-content">
+                    <h3 class="list-item-title">
+                        {{ query.query_text|truncatechars:60 }}
+                    </h3>
+                    <p class="list-item-subtitle">
+                        {{ query.created_at|timesince }} ago
+                        {% if query.response_time %}
+                        • {{ query.response_time|floatformat:3 }}s
+                        {% endif %}
+                    </p>
+                </div>
+                <md-icon-button href="{% url 'rag:query_detail' query.query_id %}">
+                    <span class="material-symbols-outlined">arrow_forward</span>
+                </md-icon-button>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div style="margin-top: 16px;">
+            <md-text-button href="{% url 'rag:query_history' %}">
+                View All History
+            </md-text-button>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 32px; color: var(--md-sys-color-on-surface-variant);">
+            <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 16px; opacity: 0.6;">search_off</span>
+            <br>
+            No queries processed yet
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="surface-card-elevated" style="margin-top: 24px;">
+    <h2 class="section-title">
+        <span class="material-symbols-outlined">flash_on</span>
+        Quick Actions
+    </h2>
+    
+    <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+        <md-filled-button href="{% url 'rag:query_interface' %}">
+            <span class="material-symbols-outlined" slot="icon">search</span>
+            Ask a Question
+        </md-filled-button>
+        
+        <md-outlined-button href="{% url 'rag:document_browser' %}">
+            <span class="material-symbols-outlined" slot="icon">library_books</span>
+            Browse Documents
+        </md-outlined-button>
+        
+        {% if user.is_authenticated %}
+        <md-outlined-button onclick="startIngestion()">
+            <span class="material-symbols-outlined" slot="icon">upload</span>
+            Start Ingestion
+        </md-outlined-button>
+        
+        <md-outlined-button onclick="generateEmbeddings()">
+            <span class="material-symbols-outlined" slot="icon">psychology</span>
+            Generate Embeddings
+        </md-outlined-button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- System Health Indicator -->
+<div class="surface-card-elevated" style="margin-top: 24px;">
+    <h2 class="section-title">
+        <span class="material-symbols-outlined">health_and_safety</span>
+        System Health
+    </h2>
+    
+    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+        <span class="filter-chip selected" style="background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);">
+            <span class="material-symbols-outlined" style="font-size: 16px; margin-right: 4px;">check_circle</span>
+            Operational
+        </span>
+        
+        <span style="color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem;">
+            All systems running normally
+        </span>
+    </div>
+    
+    {% if sections_with_embeddings and total_sections %}
+    <div>
+        <div style="margin-bottom: 8px; font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant);">
+            Embedding Coverage: {{ sections_with_embeddings }}/{{ total_sections }} 
+            ({{ sections_with_embeddings|percent_of:total_sections }})
+        </div>
+        <div class="progress-linear">
+            <div class="progress-bar" style="width: {{ sections_with_embeddings|percentage:total_sections }}%;"></div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block morescripts %}
+<script>
+    // Add any dashboard-specific JavaScript here
+    document.addEventListener('DOMContentLoaded', function() {
+        // Auto-refresh stats every 30 seconds
+        setInterval(function() {
+            // You could implement auto-refresh here if needed
+        }, 30000);
+    });
+</script>
+{% endblock morescripts %}

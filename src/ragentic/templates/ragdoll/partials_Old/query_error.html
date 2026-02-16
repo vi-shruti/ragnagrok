@@ -1,0 +1,51 @@
+<!-- templates/rag/partials/query_error_mdc.html - Query error partial for HTMX -->
+<div class="mdc-card mdc-card--outlined query-result error" style="margin: 24px 0;">
+    <div class="mdc-card__content">
+        <div style="display: flex; align-items: center; margin-bottom: 16px;">
+            <i class="material-icons" style="color: #f44336; margin-right: 12px; font-size: 32px;">error_outline</i>
+            <div>
+                <h3 class="mdc-typography--headline6" style="margin: 0; color: #f44336;">
+                    Query Error
+                </h3>
+                <div class="mdc-typography--body2" style="color: rgba(0,0,0,0.7);">
+                    Unable to process your question
+                </div>
+            </div>
+        </div>
+        
+        {% if error.query %}
+        <div style="margin-bottom: 16px;">
+            <div class="mdc-typography--subtitle2" style="margin-bottom: 8px; color: rgba(0,0,0,0.7);">
+                Your Question:
+            </div>
+            <div class="mdc-card mdc-card--outlined" style="background-color: #fafafa; padding: 12px;">
+                <div class="mdc-typography--body1">{{ error.query }}</div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="mdc-card mdc-card--outlined" style="background-color: #ffebee; border-color: #ffcdd2;">
+            <div class="mdc-card__content">
+                <div class="mdc-typography--body1" style="color: #d32f2f;">
+                    <i class="material-icons" style="font-size: 18px; vertical-align: middle; margin-right: 8px;">info</i>
+                    {{ error.error }}
+                </div>
+            </div>
+        </div>
+        
+        <div class="mdc-card__actions" style="margin-top: 16px; padding: 0;">
+            <div class="mdc-card__action-buttons">
+                <button class="mdc-button mdc-button--raised" onclick="clearQuery()">
+                    <span class="mdc-button__label">
+                        <i class="material-icons mdc-button__icon">refresh</i>
+                        Try Again
+                    </span>
+                </button>
+                
+                <button class="mdc-button mdc-button--outlined" onclick="document.getElementById('queryResults').innerHTML = ''">
+                    <span class="mdc-button__label">Clear</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

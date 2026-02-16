@@ -1,0 +1,22 @@
+md-outlined-text-field.state-success {
+  --md-sys-color-primary: #106b31; /* green */
+}
+
+md-outlined-text-field.state-warning {
+  --md-sys-color-primary: #d9a106; /* amber */
+}
+
+md-outlined-text-field.state-info {
+  --md-sys-color-primary: #2563eb; /* blue */
+}
+
+/* optional icon or text tweaks */
+.state-success::part(supporting-text) {
+  color: #106b31;
+}
+.state-warning::part(supporting-text) {
+  color: #d9a106;
+}
+.state-info::part(supporting-text) {
+  color: #2563eb;
+}

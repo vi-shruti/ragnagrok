@@ -1,0 +1,383 @@
+{% extends 'index.html' %}
+
+{% load static %}
+
+{% load humanize %}
+
+{% load rag_filters %}
+
+{% block title %}Query Interface - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<div class="query-page">
+  <div class="query-container">
+    <!-- Main Query Section -->
+    <div class="query-main">
+      <md-elevated-card class="query-card">
+		<div class="card-header">
+			<h1>
+				<span class="material-symbols-outlined">search</span>
+				Ask OpenShift
+			</h1>
+			<p class="subtitle">Get instant answers from OpenShift documentation</p>
+        </div>
+
+		<div class="card-content">
+			<form hx-post="{% url 'rag:process_query_ajax' %}"
+				hx-target="#queryResults"
+				hx-indicator="#querySpinner"
+				id="queryForm">
+				{% csrf_token %}
+		
+				<!-- Query Input -->
+				<div class="query-input-section">
+					<md-outlined-text-field label="Your Question" name="query" id="queryInput" type="textarea" rows="3" style="width: 100%;" required>
+						<span slot="supporting-text">Ask anything about OpenShift installation, configuration, troubleshooting,
+							etc.</span>
+					</md-outlined-text-field>
+				</div>
+
+				<!-- Query Actions -->
+				<div class="query-actions">
+					<div class="primary-actions">
+						<md-filled-button type="submit">
+							<span slot="icon" class="material-symbols-outlined">send</span>
+							Ask Question
+						</md-filled-button>
+		
+						<md-outlined-button type="button" onclick="clearQuery()">
+							<span slot="icon" class="material-symbols-outlined">clear</span>
+							Clear
+						</md-outlined-button>
+					</div>
+		
+					<div class="secondary-actions">
+						<md-text-button type="button" onclick="toggleAdvancedOptions()">
+							<span slot="icon" class="material-symbols-outlined">tune</span>
+							Advanced Options
+						</md-text-button>
+					</div>
+				</div>
+		
+				<!-- Advanced Options Panel -->
+				<md-elevated-card id="advancedOptions" class="advanced-options" style="display: none;">
+					<div class="advanced-header">
+						<h3>
+							<span class="material-symbols-outlined">settings</span>
+							Advanced Options
+						</h3>
+					</div>
+		
+					<div class="advanced-content">
+						<div class="options-grid">
+							<md-outlined-select label="Max Sections" name="max_sections" value="5">
+								<md-select-option value="3">
+									<div slot="headline">3 sections</div>
+								</md-select-option>
+								<md-select-option value="5" selected>
+									<div slot="headline">5 sections</div>
+								</md-select-option>
+								<md-select-option value="10">
+									<div slot="headline">10 sections</div>
+								</md-select-option>
+							</md-outlined-select>
+		
+							<md-outlined-select label="Similarity Threshold" name="similarity_threshold" value="0.3">
+								<md-select-option value="0.2">
+									<div slot="headline">Low (0.2)</div>
+								</md-select-option>
+								<md-select-option value="0.3" selected>
+									<div slot="headline">Medium (0.3)</div>
+								</md-select-option>
+								<md-select-option value="0.5">
+									<div slot="headline">High (0.5)</div>
+								</md-select-option>
+							</md-outlined-select>
+						</div>
+		
+						<div class="options-checkboxes">
+							<md-checkbox name="use_cache" checked>
+								<span slot="label">Use semantic cache</span>
+							</md-checkbox>
+		
+							<md-checkbox name="explain_reasoning">
+								<span slot="label">Explain reasoning</span>
+							</md-checkbox>
+		
+							<md-checkbox name="include_metadata">
+								<span slot="label">Include source metadata</span>
+							</md-checkbox>
+						</div>
+					</div>
+				</md-elevated-card>
+		
+				<!-- Loading Indicator -->
+				<div id="querySpinner" class="loading-indicator">
+					<md-linear-progress indeterminate four-color></md-linear-progress>
+					<div class="loading-text">
+						<span class="material-symbols-outlined">psychology</span>
+						Processing your question...
+					</div>
+				</div>
+			</form>
+		</div>
+      </md-elevated-card>
+
+      <!-- Query Results -->
+      <div id="queryResults" class="query-results">
+        <!-- Results will appear here via HTMX -->
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="query-sidebar">
+      <!-- Question Categories -->
+      <md-elevated-card class="suggestions-card">
+        <div class="card-header">
+          <h3>
+            <span class="material-symbols-outlined">lightbulb</span>
+            Sample Questions
+          </h3>
+        </div>
+
+		<div class="card-content">
+			<!-- Category Selector (Dropdown instead of chips) -->
+			<div class="category-selector">
+				<md-outlined-select label="Question Category" id="categorySelect" onchange="selectCategory(this.value)"
+					style="width: 100%;">
+					{% for category, questions in question_templates.items %}
+					<md-select-option value="{{ category }}" {% if forloop.first %}selected{% endif %}>
+						<div slot="headline">{{ category|title }}</div>
+					</md-select-option>
+					{% endfor %}
+				</md-outlined-select>
+			</div>
+		
+			<!-- Question Suggestions -->
+			<div id="questionSuggestions" class="question-suggestions">
+				{% with first_category=question_templates.items|dictsort:"0"|first %}
+				{% if first_category %}
+				<md-list>
+					{% for question in first_category.1 %}
+					<md-list-item type="button" onclick="selectQuestion('{{ question|escapejs }}')" class="question-item">
+						<div slot="headline">{{ question }}</div>
+						<span slot="end" class="material-symbols-outlined">arrow_forward</span>
+					</md-list-item>
+					{% endfor %}
+				</md-list>
+				{% endif %}
+				{% endwith %}
+			</div>
+		</div>
+      </md-elevated-card>
+
+      <!-- Recent Queries -->
+      {% if recent_queries %}
+      <md-elevated-card class="recent-card">
+        <div class="card-header">
+          <h3>
+            <span class="material-symbols-outlined">history</span>
+            Recent Queries
+          </h3>
+          <md-text-button href="{% url 'rag:query_history' %}">
+            <span slot="icon" class="material-symbols-outlined">arrow_forward</span>
+            View All
+          </md-text-button>
+        </div>
+        
+        <div class="card-content">
+          <md-list class="recent-queries">
+            {% for query in recent_queries %}
+            <md-list-item 
+              type="button" 
+              onclick="selectQuestion('{{ query.query_text|escapejs }}')"
+              class="recent-query-item">
+              <div slot="headline">{{ query.query_text|truncatechars:50 }}</div>
+              <div slot="supporting-text">
+                {{ query.created_at|timesince }} ago
+                {% if query.response_time %}
+                • {{ query.response_time|floatformat:3 }}s
+                {% endif %}
+              </div>
+              <span slot="end" class="material-symbols-outlined">replay</span>
+            </md-list-item>
+            {% endfor %}
+          </md-list>
+        </div>
+      </md-elevated-card>
+      {% endif %}
+
+      <!-- System Status -->
+      <md-elevated-card class="status-card">
+        <div class="card-header">
+          <h3>
+            <span class="material-symbols-outlined">info</span>
+            System Status
+          </h3>
+        </div>
+        
+        <div class="card-content">
+          <div class="status-items">
+            <div class="status-item">
+              <div class="status-icon">
+                <span class="material-symbols-outlined">library_books</span>
+              </div>
+              <div class="status-content">
+                <div class="status-value">{{ total_documents|default:"0" }}</div>
+                <div class="status-label">Documents</div>
+              </div>
+            </div>
+            
+            <div class="status-item">
+              <div class="status-icon">
+                <span class="material-symbols-outlined">psychology</span>
+              </div>
+              <div class="status-content">
+                <div class="status-value">{{ sections_with_embeddings|default:"0" }}</div>
+                <div class="status-label">Ready Sections</div>
+              </div>
+            </div>
+            
+            <div class="status-item">
+              <div class="status-icon">
+                <span class="material-symbols-outlined">speed</span>
+              </div>
+              <div class="status-content">
+                <div class="status-value">{{ avg_response_time|default:"0"|floatformat:1 }}s</div>
+                <div class="status-label">Avg Response</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </md-elevated-card>
+    </div>
+  </div>
+</div>
+
+<script>
+	function clearQuery() {
+		document.getElementById('queryInput').value = '';
+		document.getElementById('queryResults').innerHTML = '';
+		document.getElementById('queryInput').focus();
+	}
+
+	function selectQuestion(question) {
+		const queryInput = document.getElementById('queryInput');
+		queryInput.value = question;
+		queryInput.focus();
+
+		// Scroll to query input if needed
+		queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+
+	function selectCategory(category) {
+		// Load questions for category
+		fetch(`{% url 'rag:get_question_suggestions' %}?category=${category}`)
+			.then(response => response.text())
+			.then(html => {
+				document.getElementById('questionSuggestions').innerHTML = html;
+			})
+			.catch(error => {
+				console.error('Error loading questions:', error);
+			});
+	}
+
+	function toggleAdvancedOptions() {
+		const advancedOptions = document.getElementById('advancedOptions');
+		const isVisible = advancedOptions.style.display !== 'none';
+
+		if (isVisible) {
+			advancedOptions.style.display = 'none';
+		} else {
+			advancedOptions.style.display = 'block';
+			advancedOptions.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		}
+	}
+
+	// Auto-focus on qu		ry 		nput when page loads
+	document.addE			ntListener('DOMContentLoaded', function() {
+	const queryInput = docu			nt.getElementById('queryInput');
+	queryInput.focus();
+	
+	// C			ck URL parameters				r pre-filled query
+	const urlParams = ne			URLSearch				ams(window.location.search);
+	const prefi				dQuery = urlParams.get('q');
+	if (prefilledQuery) {
+		queryInput.value = p			fi		ledQuery;
+	}
+	});
+
+	// Handle form submission
+	document.getElementById('queryForm').addEventListener('htmx:beforeRequest', function(event) {
+	const queryInput = document.getElementById('queryInput');
+	if (!queryInput.value.trim()) {
+		event.preventDefault();
+		showMessage('Please enter a question', 'warning');
+		return false;
+	}
+	});
+
+	// Handle successful responses
+	document.getElementById('queryForm').addEventListener('htmx:afterRequest', function(event) {
+	if (event.detail.successful) {
+		// Scroll to results
+		document.getElementById('queryResults').scrollIntoView({ 
+		behavior: 'smooth',
+		block: 'start'
+		});
+	} else {
+		showMessage('Failed to process query', 'error');
+	}
+	});
+
+	// Handle network errors
+	document.getElementById('queryForm').addEventListener('htmx:sendError', function(event) {
+	showMessage('Network error. Please try again.', 'error');
+	});
+
+	// Handle timeout
+	document.getElementById('queryForm').addEventListener('htmx:timeout', function(event) {
+	showMessage('Request timed out. Please try again.', 'warning');
+	});
+
+	// Keyboard shortcuts
+	document.addEventListener('keydown', function(event) {
+	// Ctrl/Cmd + Enter to submit form
+	if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+		const form = document.getElementById('queryForm');
+		if (form) {
+		form.dispatchEvent(new Event('submit'));
+		}
+	}
+	
+	// Escape to clear query
+	if (event.key === 'Escape') {
+		clearQuery();
+	}
+	});
+
+	function showMessage(message, type) {
+	// Create a simple toast message
+	const toast = document.createElement('div');
+	toast.style.cssText = `
+		position: fixed;
+		top: 20px;
+		right: 20px;
+		padding: 16px 24px;
+		background: var(--md-sys-color-${type === 'error' ? 'error' : type === 'warning' ? 'tertiary' : 'tertiary'}-container);
+		color: var(--md-sys-color-on-${type === 'error' ? 'error' : type === 'warning' ? 'tertiary' : 'tertiary'}-container);
+		border-radius: 8px;
+		z-index: 1000;
+		box-shadow: var(--md-sys-elevation-level3);
+	`;
+	toast.textContent = message;
+	
+	document.body.appendChild(toast);
+	
+	setTimeout(() => {
+		toast.remove();
+	}, 3000);
+	}
+</script>
+
+{% endblock %}

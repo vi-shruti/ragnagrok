@@ -1,0 +1,79 @@
+<div class="surface-card" style="margin: 8px 0;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            {% if job.status == 'completed' %}
+                <span class="material-symbols-outlined status-completed" style="font-size: 24px;">check_circle</span>
+                <h4 style="margin: 0; color: var(--md-sys-color-tertiary);">Completed</h4>
+            {% elif job.status == 'failed' %}
+                <span class="material-symbols-outlined status-failed" style="font-size: 24px;">error</span>
+                <h4 style="margin: 0; color: var(--md-sys-color-error);">Failed</h4>
+            {% elif job.status == 'running' %}
+                <md-circular-progress indeterminate four-color style="width: 24px; height: 24px;"></md-circular-progress>
+                <h4 style="margin: 0; color: var(--md-sys-color-primary);">Running</h4>
+            {% else %}
+                <span class="material-symbols-outlined" style="font-size: 24px; color: var(--md-sys-color-on-surface-variant);">schedule</span>
+                <h4 style="margin: 0; color: var(--md-sys-color-on-surface-variant);">{{ job.status|title }}</h4>
+            {% endif %}
+        </div>
+        
+        <span class="assist-chip">
+            {{ job.progress_percentage|floatformat:1 }}%
+        </span>
+    </div>
+    
+    <!-- Progress Bar -->
+    {% if job.progress_percentage > 0 %}
+    <div class="progress-linear" style="margin-bottom: 12px;">
+        <div class="progress-bar" style="width: {{ job.progress_percentage }}%;"></div>
+    </div>
+    {% endif %}
+    
+    <!-- Progress Details -->
+    {% if job.total_items > 0 %}
+    <div style="font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant); margin-bottom: 8px;">
+        Processed: {{ job.processed_items }} / {{ job.total_items }}
+        {% if job.failed_items > 0 %}
+        • Failed: {{ job.failed_items }}
+        {% endif %}
+    </div>
+    {% endif %}
+    
+    <!-- Timing Information -->
+    <div style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant);">
+        {% if job.started_at %}
+        Started: {{ job.started_at|date:"M d, Y H:i" }}
+        {% endif %}
+        {% if job.completed_at %}
+        • Completed: {{ job.completed_at|date:"M d, Y H:i" }}
+        {% endif %}
+    </div>
+    
+    <!-- Error Message -->
+    {% if job.error_message %}
+    <div class="surface-card" style="margin-top: 12px; background-color: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); padding: 12px;">
+        <div style="font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+            <span class="material-symbols-outlined" style="font-size: 16px;">error</span>
+            Error Details
+        </div>
+        <div style="font-family: monospace; white-space: pre-wrap; font-size: 0.875rem;">
+            {{ job.error_message }}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Results Summary -->
+    {% if job.result_summary and job.status == 'completed' %}
+    <div class="surface-card" style="margin-top: 12px; background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); padding: 12px;">
+        <div style="font-weight: 500; margin-bottom: 8px; display: flex; align-items: center; gap: 4px;">
+            <span class="material-symbols-outlined" style="font-size: 16px;">check_circle</span>
+            Results Summary
+        </div>
+        <div style="font-size: 0.875rem;">
+            {% for key, value in job.result_summary.items %}
+            <div>{{ key|title }}: <strong>{{ value }}</strong></div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+

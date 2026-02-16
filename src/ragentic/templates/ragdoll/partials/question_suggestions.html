@@ -1,0 +1,124 @@
+<!-- templates/rag/partials/question_suggestions.html - Question suggestions partial for HTMX -->
+<md-list class="question-suggestions">
+  {% for question in questions %}
+  <md-list-item 
+    type="button" 
+    onclick="selectQuestion('{{ question|escapejs }}')"
+    class="question-suggestion">
+    <div slot="headline">{{ question }}</div>
+    <div slot="supporting-text">Tap to use this question</div>
+    <span slot="end" class="material-symbols-outlined suggestion-icon">arrow_forward</span>
+  </md-list-item>
+  {% empty %}
+  <md-list-item class="empty-suggestions">
+    <div slot="headline" style="color: var(--md-sys-color-on-surface-variant); font-style: italic;">
+      No questions available for this category
+    </div>
+    <span slot="start" class="material-symbols-outlined" style="color: var(--md-sys-color-on-surface-variant);">
+      help_outline
+    </span>
+  </md-list-item>
+  {% endfor %}
+</md-list>
+
+<style>
+.question-suggestions {
+  background: var(--md-sys-color-surface);
+  border-radius: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.question-suggestion {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.question-suggestion:last-child {
+  border-bottom: none;
+}
+
+.question-suggestion:hover {
+  background: var(--md-sys-color-surface-container);
+}
+
+.question-suggestion:active {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.suggestion-icon {
+  color: var(--md-sys-color-primary);
+  transition: transform 0.2s ease;
+}
+
+.question-suggestion:hover .suggestion-icon {
+  transform: translateX(2px);
+}
+
+.empty-suggestions {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+/* Custom scrollbar styling */
+.question-suggestions::-webkit-scrollbar {
+  width: 8px;
+}
+
+.question-suggestions::-webkit-scrollbar-track {
+  background: var(--md-sys-color-surface-variant);
+  border-radius: 4px;
+}
+
+.question-suggestions::-webkit-scrollbar-thumb {
+  background: var(--md-sys-color-outline-variant);
+  border-radius: 4px;
+}
+
+.question-suggestions::-webkit-scrollbar-thumb:hover {
+  background: var(--md-sys-color-outline);
+}
+
+/* Focus states for accessibility */
+.question-suggestion:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+  .question-suggestions {
+    max-height: 250px;
+  }
+}
+</style>
+
+<script>
+function selectQuestion(question) {
+  const queryInput = document.getElementById('queryInput');
+  if (queryInput) {
+    queryInput.value = question;
+    queryInput.focus();
+    
+    // Scroll to query input
+    queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    
+    // Add visual feedback
+    queryInput.style.background = 'var(--md-sys-color-primary-container)';
+    setTimeout(() => {
+      queryInput.style.background = '';
+    }, 300);
+  }
+}
+
+// Add keyboard navigation for suggestions
+document.addEventListener('keydown', function(event) {
+  if (event.target.classList.contains('question-suggestion')) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.target.click();
+    }
+  }
+});
+</script>

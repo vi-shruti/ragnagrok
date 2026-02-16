@@ -1,0 +1,171 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+	<span class="material-symbols-outlined">dashboard</span>
+	System Dashboard
+</h1>
+
+<!-- Statistics Cards -->
+<div class="stats-grid">
+	<md-elevated-card class="stat-card">
+		<div slot="content">
+			<div class="stat-title">
+				<span class="material-symbols-outlined"
+					style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">library_books</span>
+				Documents
+			</div>
+			<div class="stat-value">{{ total_documents }}</div>
+			<div class="stat-subtitle">Total source files</div>
+		</div>
+	</md-elevated-card>
+
+	<md-elevated-card class="stat-card">
+		<div slot="content">
+			<div class="stat-title">
+				<span class="material-symbols-outlined"
+					style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">article</span>
+				Sections
+			</div>
+			<div class="stat-value">{{ total_sections }}</div>
+			<div class="stat-subtitle">Document sections</div>
+		</div>
+	</md-elevated-card>
+
+	<md-elevated-card class="stat-card">
+		<div slot="content">
+			<div class="stat-title">
+				<span class="material-symbols-outlined"
+					style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">psychology</span>
+				Embeddings
+			</div>
+			<div class="stat-value">{{ sections_with_embeddings }}</div>
+			<div class="stat-subtitle">Sections with embeddings</div>
+		</div>
+	</md-elevated-card>
+
+	<md-elevated-card class="stat-card">
+		<div slot="content">
+			<div class="stat-title">
+				<span class="material-symbols-outlined"
+					style="font-size: 1rem; vertical-align: middle; margin-right: 4px;">work</span>
+				Active Jobs
+			</div>
+			<div class="stat-value">{{ active_jobs }}</div>
+			<div class="stat-subtitle">Background processes</div>
+		</div>
+	</md-elevated-card>
+</div>
+
+<!-- Main Content Grid -->
+<div class="content-grid">
+	<!-- Product Distribution -->
+	<md-elevated-card>
+		<div slot="content">
+			<h2 class="md-typescale-headline-small"
+				style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+				<span class="material-symbols-outlined">pie_chart</span>
+				Product Distribution
+			</h2>
+
+			{% if product_stats %}
+			<div class="product-stats">
+				{% for stat in product_stats %}
+				<div class="product-stat-item">
+					<div class="product-name">{{ stat.product_type }}</div>
+					<div class="product-count">
+						<md-assist-chip>{{ stat.count }} documents</md-assist-chip>
+					</div>
+				</div>
+				{% endfor %}
+			</div>
+			{% else %}
+			<div class="empty-state">
+				<span class="material-symbols-outlined"
+					style="font-size: 48px; color: var(--md-sys-color-on-surface-variant);">folder_open</span>
+				<p style="color: var(--md-sys-color-on-surface-variant); margin: 8px 0 0 0;">No documents ingested yet
+				</p>
+			</div>
+			{% endif %}
+		</div>
+	</md-elevated-card>
+
+	<!-- Recent Queries -->
+	<md-elevated-card>
+		<div slot="content">
+			<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+				<h2 class="md-typescale-headline-small"
+					style="margin: 0; display: flex; align-items: center; gap: 8px;">
+					<span class="material-symbols-outlined">history</span>
+					Recent Queries
+				</h2>
+				<md-text-button href="{% url 'rag:query_history' %}">
+					<span slot="icon" class="material-symbols-outlined">arrow_forward</span>
+					View All
+				</md-text-button>
+			</div>
+
+			{% if recent_queries %}
+			<md-list>
+				{% for query in recent_queries %}
+				<md-list-item href="{% url 'rag:query_detail' query.query_id %}" type="link">
+					<div slot="headline">{{ query.query_text|truncatechars:60 }}</div>
+					<div slot="supporting-text">
+						{{ query.created_at|timesince }} ago
+						{% if query.response_time %}
+						• {{ query.response_time|floatformat:3 }}s
+						{% endif %}
+					</div>
+					<span slot="end" class="material-symbols-outlined">arrow_forward_ios</span>
+				</md-list-item>
+				{% endfor %}
+			</md-list>
+			{% else %}
+			<div class="empty-state">
+				<span class="material-symbols-outlined"
+					style="font-size: 48px; color: var(--md-sys-color-on-surface-variant);">search_off</span>
+				<p style="color: var(--md-sys-color-on-surface-variant); margin: 8px 0 0 0;">No queries processed yet
+				</p>
+			</div>
+			{% endif %}
+		</div>
+	</md-elevated-card>
+</div>
+
+<!-- Quick Actions -->
+{% if user.is_authenticated %}
+<md-elevated-card style="margin-top: 24px;">
+	<div slot="content">
+		<h2 class="md-typescale-headline-small"
+			style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+			<span class="material-symbols-outlined">settings</span>
+			Quick Actions
+		</h2>
+
+		<div class="quick-actions">
+			<md-filled-button onclick="startIngestion()">
+				<span slot="icon" class="material-symbols-outlined">upload</span>
+				Start Ingestion
+			</md-filled-button>
+
+			<md-outlined-button onclick="generateEmbeddings()">
+				<span slot="icon" class="material-symbols-outlined">psychology</span>
+				Generate Embeddings
+			</md-outlined-button>
+
+			<md-outlined-button onclick="rebuildIndex()">
+				<span slot="icon" class="material-symbols-outlined">refresh</span>
+				Rebuild Index
+			</md-outlined-button>
+		</div>
+	</div>
+</md-elevated-card>
+{% endif %}
+
+
+{% endblock %}

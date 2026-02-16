@@ -1,0 +1,223 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Document Browser{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+    <span class="material-symbols-outlined">library_books</span>
+    Document Browser
+</h1>
+
+<!-- Search and Filter Bar -->
+<div class="surface-card-elevated" style="margin-bottom: 24px;">
+    <form method="get" style="display: flex; gap: 16px; align-items: end; flex-wrap: wrap;">
+        <!-- Search Input -->
+        <md-outlined-text-field 
+            label="Search Documents"
+            name="search" 
+            value="{{ search_query }}"
+            style="flex: 1; min-width: 200px;">
+            <span class="material-symbols-outlined" slot="leading-icon">search</span>
+        </md-outlined-text-field>
+        
+        <!-- Product Type Filter -->
+        <md-outlined-select 
+            label="Product Type"
+            name="product_type"
+            style="min-width: 200px;">
+            <md-select-option value="">
+                <div slot="headline">All Products</div>
+            </md-select-option>
+            {% for pt in product_types %}
+            <md-select-option value="{{ pt }}" {% if pt == product_type %}selected{% endif %}>
+                <div slot="headline">{{ pt }}</div>
+            </md-select-option>
+            {% endfor %}
+        </md-outlined-select>
+        
+        <!-- Content Type Filter -->
+        <md-outlined-select 
+            label="Content Type"
+            name="content_type"
+            style="min-width: 180px;">
+            <md-select-option value="">
+                <div slot="headline">All Types</div>
+            </md-select-option>
+            {% for ct in content_types %}
+            <md-select-option value="{{ ct }}" {% if ct == content_type %}selected{% endif %}>
+                <div slot="headline">{{ ct }}</div>
+            </md-select-option>
+            {% endfor %}
+        </md-outlined-select>
+        
+        <!-- Action Buttons -->
+        <md-filled-button type="submit">
+            <span class="material-symbols-outlined" slot="icon">search</span>
+            Search
+        </md-filled-button>
+        
+        <md-outlined-button href="{% url 'rag:document_browser' %}">
+            <span class="material-symbols-outlined" slot="icon">clear</span>
+            Clear
+        </md-outlined-button>
+    </form>
+</div>
+
+<!-- Results Summary -->
+<div class="surface-card" style="margin-bottom: 16px; padding: 12px 16px;">
+    <div style="font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant);">
+        Found {{ page_obj.paginator.count }} document{{ page_obj.paginator.count|pluralize }}
+        {% if search_query %}matching "{{ search_query }}"{% endif %}
+        {% if product_type %}in {{ product_type }}{% endif %}
+        {% if content_type %}of type {{ content_type }}{% endif %}
+    </div>
+</div>
+
+<!-- Documents List -->
+{% if page_obj %}
+<div class="surface-card-elevated">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>
+                    <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: 8px;">description</span>
+                    Document
+                </th>
+                <th>
+                    <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: 8px;">category</span>
+                    Product
+                </th>
+                <th>
+                    <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: 8px;">label</span>
+                    Type
+                </th>
+                <th style="text-align: right;">
+                    <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: 8px;">article</span>
+                    Sections
+                </th>
+                <th>
+                    <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: 8px;">schedule</span>
+                    Modified
+                </th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for source in page_obj %}
+            <tr>
+                <td>
+                    <div>
+                        <div style="font-weight: 500; margin-bottom: 4px;">
+                            {{ source.file_name }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant);">
+                            {{ source.file_path }}
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <span class="filter-chip">{{ source.product_type }}</span>
+                </td>
+                <td>
+                    <span class="filter-chip selected" style="background-color: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);">
+                        {{ source.content_type }}
+                    </span>
+                </td>
+                <td style="text-align: right;">
+                    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                        <span>{{ source.sections.count }}</span>
+                        {% if source.sections.count > 0 %}
+                        <span class="assist-chip" style="background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);">
+                            {{ source.sections.filter.count }}
+                        </span>
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    <div style="font-size: 0.875rem;">{{ source.last_modified|date:"M d, Y" }}</div>
+                    <div style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant);">
+                        {{ source.last_modified|date:"H:i" }}
+                    </div>
+                </td>
+                <td>
+                    <md-outlined-button href="{% url 'rag:document_detail' source.source_id %}">
+                        <span class="material-symbols-outlined" slot="icon">visibility</span>
+                        View
+                    </md-outlined-button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 32px;">
+                    <div style="color: var(--md-sys-color-on-surface-variant);">
+                        <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 16px; opacity: 0.6;">search_off</span>
+                        <br>
+                        No documents found matching your criteria
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div style="display: flex; justify-content: center; margin-top: 24px;">
+    <div class="surface-card" style="padding: 8px; display: flex; align-items: center; gap: 8px;">
+        {% if page_obj.has_previous %}
+        <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if product_type %}product_type={{ product_type }}&{% endif %}{% if content_type %}content_type={{ content_type }}&{% endif %}page={{ page_obj.previous_page_number }}">
+            <span class="material-symbols-outlined" slot="icon">chevron_left</span>
+            Previous
+        </md-outlined-button>
+        {% endif %}
+        
+        <span style="padding: 0 16px; color: var(--md-sys-color-on-surface-variant); font-size: 0.875rem;">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+        
+        {% if page_obj.has_next %}
+        <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if product_type %}product_type={{ product_type }}&{% endif %}{% if content_type %}content_type={{ content_type }}&{% endif %}page={{ page_obj.next_page_number }}">
+            Next
+            <span class="material-symbols-outlined" slot="icon">chevron_right</span>
+        </md-outlined-button>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="surface-card-elevated" style="text-align: center; padding: 48px;">
+    <span class="material-symbols-outlined" style="font-size: 64px; margin-bottom: 16px; color: var(--md-sys-color-on-surface-variant); opacity: 0.6;">library_books</span>
+    <h3 style="color: var(--md-sys-color-on-surface);">No Documents Available</h3>
+    <div style="color: var(--md-sys-color-on-surface-variant); margin: 16px 0;">
+        Start by ingesting some OpenShift documentation files.
+    </div>
+    {% if user.is_authenticated %}
+    <md-filled-button onclick="startIngestion()">
+        <span class="material-symbols-outlined" slot="icon">upload</span>
+        Start Ingestion
+    </md-filled-button>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block morescripts %}
+<script>
+    // Auto-submit form when selects change
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = document.querySelectorAll('md-outlined-select');
+        selects.forEach(select => {
+            select.addEventListener('change', function() {
+                // Auto-submit form when filters change (optional)
+                // this.closest('form').submit();
+            });
+        });
+    });
+</script>
+{% endblock morescripts %}

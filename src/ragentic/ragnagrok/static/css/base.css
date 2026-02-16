@@ -1,0 +1,47 @@
+@import url("material-theme/light.css") screen and (prefers-color-scheme: light);
+@import url("material-theme/dark.css") screen and (prefers-color-scheme: dark);
+/* @import url("./material-theme/light-hc.css");
+@import url("./material-theme/light-mc.css");
+@import url("./material-theme/dark-hc.css");
+@import url("./material-theme/dark-mc.css"); */
+
+/* Import light theme by default */
+html[data-theme="light"] {
+    @import url('material-theme/light.css');
+}
+
+/* Import dark theme when data-theme is set to "dark" */
+html[data-theme="dark"] {
+    @import url('material-theme/dark.css');
+}
+
+/* :root { */
+    /* FOR FILLED BUTTONS */
+    /* --md-sys-color-primary: #006A6A;
+    --md-sys-color-on-primary: #FFFFFF; */
+
+    /* FOR TONAL BUTTONS  #060060 */
+    /* --md-sys-color-secondary-container: rgb(62 112 164);
+    --md-sys-color-on-secondary-container: #ffffff; */
+
+body {
+    background-color: var(--md-sys-color-background);
+    /* color: var(--md-sys-color-on-background); */
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    /* font-family: Roboto, sans-serif; */
+    margin: 0;
+    padding: 0;
+
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+
+body.dark {
+    background-color: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-background);
+}
+
+body.light {
+    background-color: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-background);
+}

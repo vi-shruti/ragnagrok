@@ -1,0 +1,271 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Query Details - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<div style="display: flex; align-items: center; margin-bottom: 24px;">
+    <a href="{% url 'rag:query_history' %}" class="mdc-button mdc-button--outlined" style="margin-right: 16px;">
+        <span class="mdc-button__label">
+            <i class="material-icons mdc-button__icon">arrow_back</i>
+            Back to History
+        </span>
+    </a>
+    
+    <h1 class="page-title" style="margin: 0; flex: 1;">
+        <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">quiz</i>
+        Query Details
+    </h1>
+</div>
+
+<!-- Query Information -->
+<div class="mdc-card mdc-card--outlined" style="margin-bottom: 24px;">
+    <div class="mdc-card__content">
+        <!-- Query Header -->
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
+            <div style="flex: 1;">
+                <h2 class="mdc-typography--headline6" style="margin: 0 0 8px 0;">
+                    <i class="material-icons" style="vertical-align: middle; margin-right: 8px; color: #1976d2;">help</i>
+                    Question
+                </h2>
+                <div class="mdc-card mdc-card--outlined" style="background-color: #f5f5f5; padding: 16px;">
+                    <p class="mdc-typography--body1" style="margin: 0; line-height: 1.6;">
+                        {{ query_log.query_text }}
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Metadata -->
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">schedule</i>
+                    {{ query_log.created_at|date:"M d, Y H:i:s" }}
+                </div>
+            </div>
+            
+            {% if query_log.response_time %}
+            <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(76, 175, 80, 0.1);">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">timer</i>
+                    {{ query_log.response_time|floatformat:3 }}s
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">fingerprint</i>
+                    {{ query_log.query_id }}
+                </div>
+            </div>
+            
+            {% if query_log.session_id %}
+            <div class="mdc-chip">
+                <div class="mdc-chip__text">
+                    <i class="material-icons" style="font-size: 14px; margin-right: 4px;">tab</i>
+                    Session: {{ query_log.session_id|truncatechars:12 }}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <hr style="margin: 16px 0; border: none; border-top: 1px solid rgba(0,0,0,0.12);">
+        
+        <!-- Response -->
+        <div style="margin-bottom: 16px;">
+            <h2 class="mdc-typography--headline6" style="margin: 0 0 12px 0;">
+                <i class="material-icons" style="vertical-align: middle; margin-right: 8px; color: #1976d2;">psychology</i>
+                Response
+            </h2>
+            
+            <div class="mdc-card mdc-card--outlined" style="background-color: #f5f5f5; padding: 16px;">
+                <p class="mdc-typography--body1" style="margin: 0; line-height: 1.6;">
+                    {{ query_log.response_text|linebreaks }}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Retrieved Sources -->
+{% if results %}
+<div class="mdc-card mdc-card--outlined">
+    <div class="mdc-card__content">
+        <h2 class="section-title">
+            <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">library_books</i>
+            Retrieved Sources ({{ results|length }})
+        </h2>
+        
+        <div class="mdc-data-table">
+            <div class="mdc-data-table__table-container">
+                <table class="mdc-data-table__table">
+                    <thead>
+                        <tr class="mdc-data-table__header-row">
+                            <th class="mdc-data-table__header-cell mdc-data-table__header-cell--numeric" role="columnheader" scope="col">
+                                Rank
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Section Title
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Product
+                            </th>
+                            <th class="mdc-data-table__header-cell mdc-data-table__header-cell--numeric" role="columnheader" scope="col">
+                                Similarity
+                            </th>
+                            <th class="mdc-data-table__header-cell" role="columnheader" scope="col">
+                                Used in Response
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="mdc-data-table__content">
+                        {% for result in results %}
+                        <tr class="mdc-data-table__row">
+                            <td class="mdc-data-table__cell mdc-data-table__cell--numeric">
+                                <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(25, 118, 210, 0.1);">
+                                    <div class="mdc-chip__text">{{ result.rank }}</div>
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                <div>
+                                    <div class="mdc-typography--subtitle2" style="margin-bottom: 4px;">
+                                        {{ result.section.title }}
+                                    </div>
+                                    <div class="mdc-typography--caption" style="color: rgba(0,0,0,0.6);">
+                                        {{ result.section.source.file_path }}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                <div class="mdc-chip-set">
+                                    <div class="mdc-chip">
+                                        <div class="mdc-chip__text">{{ result.section.source.product_type }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell mdc-data-table__cell--numeric">
+                                <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(76, 175, 80, 0.1);">
+                                    <div class="mdc-chip__text">{{ result.similarity_score|floatformat:3 }}</div>
+                                </div>
+                            </td>
+                            <td class="mdc-data-table__cell">
+                                {% if result.used_in_response %}
+                                <div class="mdc-chip mdc-chip--selected" style="background-color: rgba(76, 175, 80, 0.1);">
+                                    <div class="mdc-chip__text">
+                                        <i class="material-icons" style="font-size: 14px; margin-right: 4px;">check</i>
+                                        Yes
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div class="mdc-chip" style="background-color: rgba(0,0,0,0.05);">
+                                    <div class="mdc-chip__text">
+                                        <i class="material-icons" style="font-size: 14px; margin-right: 4px;">close</i>
+                                        No
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="mdc-card mdc-card--outlined" style="text-align: center; padding: 32px;">
+    <i class="material-icons" style="font-size: 48px; margin-bottom: 16px; color: rgba(0,0,0,0.3);">search_off</i>
+    <h3 class="mdc-typography--headline6">No Sources Retrieved</h3>
+    <div class="mdc-typography--body1" style="color: rgba(0,0,0,0.6);">
+        This query did not retrieve any relevant document sections.
+    </div>
+</div>
+{% endif %}
+
+<!-- Actions -->
+<div class="mdc-card mdc-card--outlined" style="margin-top: 24px;">
+    <div class="mdc-card__content">
+        <h3 class="mdc-typography--headline6" style="margin: 0 0 16px 0;">
+            <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">flash_on</i>
+            Actions
+        </h3>
+        
+        <div class="mdc-card__actions" style="padding: 0;">
+            <div class="mdc-card__action-buttons">
+                <button class="mdc-button mdc-button--raised" onclick="askSimilarQuery()">
+                    <span class="mdc-button__label">
+                        <i class="material-icons mdc-button__icon">search</i>
+                        Ask Similar Question
+                    </span>
+                </button>
+                
+                <a href="{% url 'rag:query_interface' %}" class="mdc-button mdc-button--outlined">
+                    <span class="mdc-button__label">
+                        <i class="material-icons mdc-button__icon">add</i>
+                        New Query
+                    </span>
+                </a>
+                
+                <button class="mdc-button mdc-button--outlined" onclick="copyQueryDetails()">
+                    <span class="mdc-button__label">
+                        <i class="material-icons mdc-button__icon">content_copy</i>
+                        Copy Details
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function askSimilarQuery() {
+        const query = "{{ query_log.query_text|escapejs }}";
+        window.location.href = "{% url 'rag:query_interface' %}?q=" + encodeURIComponent(query);
+    }
+    
+    function copyQueryDetails() {
+        const details = `Query: {{ query_log.query_text|escapejs }}
+Response: {{ query_log.response_text|escapejs }}
+Date: {{ query_log.created_at|date:"M d, Y H:i:s" }}
+Response Time: {{ query_log.response_time|floatformat:3 }}s
+Query ID: {{ query_log.query_id }}`;
+        
+        navigator.clipboard.writeText(details).then(function() {
+            showSnackbar('Query details copied to clipboard!');
+        });
+    }
+    
+    function showSnackbar(message) {
+        const snackbar = document.createElement('div');
+        snackbar.className = 'mdc-snackbar mdc-snackbar--open';
+        snackbar.innerHTML = `
+            <div class="mdc-snackbar__surface">
+                <div class="mdc-snackbar__label">${message}</div>
+                <div class="mdc-snackbar__actions">
+                    <button class="mdc-icon-button mdc-snackbar__dismiss material-icons" title="Dismiss">close</button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(snackbar);
+        
+        setTimeout(() => {
+            snackbar.remove();
+        }, 4000);
+    }
+    
+    // Initialize Material Design components
+    document.addEventListener('DOMContentLoaded', function() {
+        const dataTable = document.querySelector('.mdc-data-table');
+        if (dataTable) {
+            mdc.dataTable.MDCDataTable.attachTo(dataTable);
+        }
+    });
+</script>
+{% endblock %}

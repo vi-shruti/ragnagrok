@@ -1,0 +1,204 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Query History - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+    <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">history</i>
+    Query History
+</h1>
+
+<!-- Search Bar -->
+<div class="mdc-card mdc-card--outlined" style="margin-bottom: 24px;">
+    <div class="mdc-card__content">
+        <form method="get" style="display: flex; gap: 16px; align-items: end;">
+            <div class="mdc-text-field mdc-text-field--outlined" style="flex: 1;">
+                <input class="mdc-text-field__input" type="text" name="search" value="{{ search_query }}" placeholder="Search queries and responses...">
+                <div class="mdc-notched-outline">
+                    <div class="mdc-notched-outline__leading"></div>
+                    <div class="mdc-notched-outline__notch">
+                        <label class="mdc-floating-label">Search History</label>
+                    </div>
+                    <div class="mdc-notched-outline__trailing"></div>
+                </div>
+            </div>
+            
+            <button type="submit" class="mdc-button mdc-button--raised">
+                <span class="mdc-button__label">
+                    <i class="material-icons mdc-button__icon">search</i>
+                    Search
+                </span>
+            </button>
+            
+            <a href="{% url 'rag:query_history' %}" class="mdc-button mdc-button--outlined">
+                <span class="mdc-button__label">
+                    <i class="material-icons mdc-button__icon">clear</i>
+                    Clear
+                </span>
+            </a>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 24px;">
+    <div class="mdc-card stats-card">
+        <div class="mdc-card__content">
+            <h3 class="mdc-typography--headline6" style="margin: 0 0 8px 0; color: #1976d2;">
+                <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">quiz</i>
+                Total Queries
+            </h3>
+            <div class="mdc-typography--headline5" style="margin: 0; font-weight: 300;">
+                {{ total_queries }}
+            </div>
+        </div>
+    </div>
+
+    <div class="mdc-card stats-card">
+        <div class="mdc-card__content">
+            <h3 class="mdc-typography--headline6" style="margin: 0 0 8px 0; color: #388e3c;">
+                <i class="material-icons" style="vertical-align: middle; margin-right: 8px;">speed</i>
+                Avg Response Time
+            </h3>
+            <div class="mdc-typography--headline5" style="margin: 0; font-weight: 300;">
+                {{ avg_response_time }}s
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Query List -->
+{% if page_obj %}
+<div class="mdc-card mdc-card--outlined">
+    <div class="mdc-card__content" style="padding: 0;">
+        <ul class="mdc-list mdc-list--two-line">
+            {% for query in page_obj %}
+            <li class="mdc-list-item mdc-list-item--with-three-lines" style="padding: 16px;">
+                <span class="mdc-list-item__ripple"></span>
+                <span class="mdc-list-item__text">
+                    <span class="mdc-list-item__primary-text" style="font-weight: 500;">
+                        {{ query.query_text|truncatechars:80 }}
+                    </span>
+                    <span class="mdc-list-item__secondary-text" style="margin-top: 4px;">
+                        {{ query.response_text|truncatechars:120 }}
+                    </span>
+                    <span class="mdc-list-item__secondary-text" style="margin-top: 8px; display: flex; gap: 12px; align-items: center;">
+                        <div class="mdc-chip">
+                            <div class="mdc-chip__text">
+                                <i class="material-icons" style="font-size: 14px; margin-right: 4px;">schedule</i>
+                                {{ query.created_at|date:"M d, H:i" }}
+                            </div>
+                        </div>
+                        
+                        {% if query.response_time %}
+                        <div class="mdc-chip">
+                            <div class="mdc-chip__text">
+                                <i class="material-icons" style="font-size: 14px; margin-right: 4px;">timer</i>
+                                {{ query.response_time|floatformat:3 }}s
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="mdc-chip">
+                            <div class="mdc-chip__text">
+                                <i class="material-icons" style="font-size: 14px; margin-right: 4px;">library_books</i>
+                                {{ query.queryresult_set.count }} sources
+                            </div>
+                        </div>
+                    </span>
+                </span>
+                <span class="mdc-list-item__meta">
+                    <a href="{% url 'rag:query_detail' query.query_id %}" class="mdc-button mdc-button--outlined">
+                        <span class="mdc-button__label">
+                            <i class="material-icons mdc-button__icon">visibility</i>
+                            View
+                        </span>
+                    </a>
+                </span>
+            </li>
+            {% if not forloop.last %}
+            <li role="separator" class="mdc-list-divider"></li>
+            {% endif %}
+            {% empty %}
+            <li class="mdc-list-item" style="text-align: center; padding: 48px;">
+                <span class="mdc-list-item__text">
+                    <div style="color: rgba(0,0,0,0.6);">
+                        <i class="material-icons" style="font-size: 48px; margin-bottom: 16px; color: rgba(0,0,0,0.3);">search_off</i>
+                        <br>
+                        No queries found matching your criteria
+                    </div>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div style="display: flex; justify-content: center; margin-top: 24px;">
+    <div class="mdc-card" style="padding: 8px; display: flex; align-items: center; gap: 8px;">
+        {% if page_obj.has_previous %}
+        <a href="?{% if search_query %}search={{ search_query }}&{% endif %}page={{ page_obj.previous_page_number }}" 
+           class="mdc-button mdc-button--outlined">
+            <span class="mdc-button__label">
+                <i class="material-icons mdc-button__icon">chevron_left</i>
+                Previous
+            </span>
+        </a>
+        {% endif %}
+        
+        <span class="mdc-typography--body2" style="padding: 0 16px; color: rgba(0,0,0,0.6);">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+        
+        {% if page_obj.has_next %}
+        <a href="?{% if search_query %}search={{ search_query }}&{% endif %}page={{ page_obj.next_page_number }}" 
+           class="mdc-button mdc-button--outlined">
+            <span class="mdc-button__label">
+                Next
+                <i class="material-icons mdc-button__icon">chevron_right</i>
+            </span>
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="mdc-card mdc-card--outlined" style="text-align: center; padding: 48px;">
+    <i class="material-icons" style="font-size: 64px; margin-bottom: 16px; color: rgba(0,0,0,0.3);">history</i>
+    <h3 class="mdc-typography--headline6">No Query History</h3>
+    <div class="mdc-typography--body1" style="color: rgba(0,0,0,0.6); margin: 16px 0;">
+        Start asking questions to build your query history.
+    </div>
+    <a href="{% url 'rag:query_interface' %}" class="mdc-button mdc-button--raised">
+        <span class="mdc-button__label">
+            <i class="material-icons mdc-button__icon">search</i>
+            Ask a Question
+        </span>
+    </a>
+</div>
+{% endif %}
+
+<script>
+    // Initialize Material Design components
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize text fields
+        const textFields = document.querySelectorAll('.mdc-text-field');
+        textFields.forEach(textField => {
+            mdc.textField.MDCTextField.attachTo(textField);
+        });
+        
+        // Initialize list
+        const list = document.querySelector('.mdc-list');
+        if (list) {
+            mdc.list.MDCList.attachTo(list);
+        }
+    });
+</script>
+{% endblock %}

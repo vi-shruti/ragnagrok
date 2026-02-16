@@ -1,0 +1,168 @@
+{% extends 'index.html' %}
+
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Query Interface - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+    <span class="material-symbols-outlined">search</span>
+    Ask a Question about OpenShift
+</h1>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+    <!-- Query Input Section -->
+    <div class="surface-card-elevated">
+        <form hx-post="{% url 'rag:process_query_ajax' %}" 
+              hx-target="#queryResults" 
+              hx-indicator="#querySpinner"
+              hx-timeout="30000"
+              hx-trigger="submit"
+              method="POST" enctype="multipart/form-data" autocomplete="on">
+            {% csrf_token %}
+            
+            <md-outlined-text-field 
+                label="Your Question"
+                type="textarea"
+                rows="4"
+                name="query"
+                id="queryInput"
+                style="width: 100%; margin-bottom: 16px;"
+                supporting-text="Ask anything about OpenShift installation, configuration, troubleshooting, etc."
+                required>
+            </md-outlined-text-field>
+            
+            <div style="display: flex; gap: 12px; margin-top: 16px;">
+                <md-filled-button type="submit">
+                    <span class="material-symbols-outlined" slot="icon">send</span>
+                    Ask Question
+                    <md-circular-progress indeterminate four-color class="loading-spinner" id="querySpinner" style="margin-left: 8px; width: 20px; height: 20px;"></md-circular-progress>
+                </md-filled-button>
+                
+                <md-outlined-button type="button" onclick="clearQuery()">
+                    <span class="material-symbols-outlined" slot="icon">clear</span>
+                    Clear
+                </md-outlined-button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sidebar with Question Templates -->
+    <div class="surface-card-elevated">
+        <h3 class="section-title" style="margin-top: 0;">
+            <span class="material-symbols-outlined">lightbulb</span>
+            Sample Questions
+        </h3>
+        
+        <!-- Category Tabs -->
+        <md-tabs>
+            {% for category, questions in question_templates.items %}
+            <md-primary-tab {% if forloop.first %}active{% endif %}
+                            onclick="loadQuestionCategory('{{ category }}')">
+                {{ category|title }}
+            </md-primary-tab>
+            {% endfor %}
+        </md-tabs>
+        
+        <!-- Question Suggestions -->
+        <div id="questionSuggestions" style="margin-top: 16px;">
+            {% with first_category=question_templates|dictsort:"0"|first %}
+            {% if first_category %}
+            <div class="surface-list">
+                {% for question in first_category.1 %}
+                <div class="list-item" onclick="selectQuestion('{{ question|escapejs }}')">
+                    <div class="list-item-content">
+                        <div class="list-item-title">{{ question }}</div>
+                    </div>
+                    <span class="material-symbols-outlined" style="color: var(--md-sys-color-on-surface-variant);">arrow_forward</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+</div>
+
+<!-- Query Results -->
+<div id="queryResults" style="margin-top: 24px;">
+    <!-- Results will appear here -->
+</div>
+
+<!-- Recent Queries -->
+{% if recent_queries %}
+<div class="surface-card-elevated" style="margin-top: 24px;">
+    <h3 class="section-title" style="margin-top: 0;">
+        <span class="material-symbols-outlined">history</span>
+        Recent Queries
+    </h3>
+    
+    <div class="surface-list">
+        {% for query in recent_queries %}
+        <div class="list-item" onclick="selectQuestion('{{ query.query_text|escapejs }}')">
+            <div class="list-item-content">
+                <div class="list-item-title">
+                    {{ query.query_text|truncatechars:60 }}
+                </div>
+                <div class="list-item-subtitle">
+                    {{ query.created_at|timesince }} ago
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div style="margin-top: 16px;">
+        <md-text-button href="{% url 'rag:query_history' %}">
+            View All History
+        </md-text-button>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+
+
+{% block morescripts %}
+<script>
+    function clearQuery() {
+        const queryInput = document.getElementById('queryInput');
+        if (queryInput) {
+            queryInput.value = '';
+            document.getElementById('queryResults').innerHTML = '';
+            queryInput.focus();
+        }
+    }
+    
+    function selectQuestion(question) {
+        const queryInput = document.getElementById('queryInput');
+        if (queryInput) {
+            queryInput.value = question;
+            queryInput.focus();
+        }
+    }
+    
+    function loadQuestionCategory(category) {
+        // You can implement HTMX loading of different categories here
+        fetch(`{% url 'rag:get_question_suggestions' %}?category=${category}`, {
+            headers: {
+                'HX-Request': 'true'
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('questionSuggestions').innerHTML = html;
+        });
+    }
+
+    // Auto-focus on query input
+    document.addEventListener('DOMContentLoaded', function() {
+        const queryInput = document.getElementById('queryInput');
+        if (queryInput) {
+            queryInput.focus();
+        }
+    });
+</script>
+{% endblock morescripts %}

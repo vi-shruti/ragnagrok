@@ -1,0 +1,208 @@
+<!-- templates/rag/partials/job_error.html - Job error notification -->
+<md-elevated-card class="job-status error">
+  <div class="status-content">
+    <div class="status-header">
+      <div class="status-icon">
+        <span class="material-symbols-outlined error-icon">error</span>
+      </div>
+      <div class="status-info">
+        <h3 class="status-title">Job Failed</h3>
+        <p class="status-message">An error occurred while processing your request</p>
+      </div>
+    </div>
+
+    <div class="error-details">
+      <md-outlined-card class="error-card">
+        <div class="error-content">
+          <div class="error-header">
+            <span class="material-symbols-outlined">info</span>
+            <span class="error-label">Error Details</span>
+          </div>
+          <div class="error-text">{{ error }}</div>
+        </div>
+      </md-outlined-card>
+    </div>
+
+    <div class="error-actions">
+      <md-filled-button onclick="location.reload()">
+        <span slot="icon" class="material-symbols-outlined">refresh</span>
+        Retry
+      </md-filled-button>
+      
+      <md-outlined-button onclick="reportError('{{ job.job_id }}', '{{ error|escapejs }}')">
+        <span slot="icon" class="material-symbols-outlined">bug_report</span>
+        Report Issue
+      </md-outlined-button>
+      
+      <md-text-button href="{% url 'rag:dashboard' %}">
+        <span slot="icon" class="material-symbols-outlined">home</span>
+        Go to Dashboard
+      </md-text-button>
+    </div>
+  </div>
+</md-elevated-card>
+
+<style>
+.job-status.error {
+  --md-elevated-card-container-color: var(--md-sys-color-error-container);
+  border: 1px solid var(--md-sys-color-error);
+}
+
+.status-content {
+  padding: 20px;
+}
+
+.status-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+
+.error-icon {
+  font-size: 24px;
+}
+
+.status-info {
+  flex: 1;
+}
+
+.status-title {
+  margin: 0 0 4px 0;
+  color: var(--md-sys-color-on-error-container);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.status-message {
+  margin: 0;
+  color: var(--md-sys-color-on-error-container);
+  opacity: 0.8;
+}
+
+.error-details {
+  margin-bottom: 20px;
+}
+
+.error-card {
+  --md-outlined-card-outline-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-surface);
+}
+
+.error-content {
+  padding: 16px;
+}
+
+.error-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
+.error-text {
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+  font-family: monospace;
+  font-size: 0.9rem;
+  background: var(--md-sys-color-surface-container-low);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.error-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.error-actions md-filled-button {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+}
+
+@media (max-width: 768px) {
+  .status-header {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .error-actions {
+    flex-direction: column;
+  }
+}
+</style>
+
+<script>
+function reportError(jobId, errorMessage) {
+  // Create error report
+  const report = {
+    job_id: jobId,
+    error: errorMessage,
+    timestamp: new Date().toISOString(),
+    user_agent: navigator.userAgent,
+    url: window.location.href
+  };
+  
+  // Send to error reporting endpoint
+  fetch('/rag/errors/report/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+    },
+    body: JSON.stringify(report)
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      showToast('Error reported successfully', 'success');
+    } else {
+      showToast('Failed to report error', 'error');
+    }
+  })
+  .catch(error => {
+    console.error('Error reporting failed:', error);
+    showToast('Failed to report error', 'error');
+  });
+}
+
+function showToast(message, type) {
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+</script>

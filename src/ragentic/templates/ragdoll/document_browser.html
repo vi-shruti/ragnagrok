@@ -1,0 +1,327 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Document Browser{% endblock %}
+
+{% block main %}
+<h1 class="page-title">
+  <span class="material-symbols-outlined">library_books</span>
+  Document Browser
+</h1>
+
+<!-- Search and Filter Bar -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <form method="get" style="display: flex; gap: 16px; align-items: end; flex-wrap: wrap;">
+      <!-- Search Input -->
+      <md-outlined-text-field 
+        label="Search Documents" 
+        name="search" 
+        value="{{ search_query }}" 
+        style="flex: 1; min-width: 200px;">
+        <span slot="leading-icon" class="material-symbols-outlined">search</span>
+      </md-outlined-text-field>
+
+      <!-- Product Type Filter -->
+      <md-outlined-select label="Product Type" name="product_type" style="min-width: 200px;">
+        <md-select-option value="">
+          <div slot="headline">All Products</div>
+        </md-select-option>
+        {% for pt in product_types %}
+        <md-select-option value="{{ pt }}" {% if pt == product_type %}selected{% endif %}>
+          <div slot="headline">{{ pt }}</div>
+        </md-select-option>
+        {% endfor %}
+      </md-outlined-select>
+
+      <!-- Content Type Filter -->
+      <md-outlined-select label="Content Type" name="content_type" style="min-width: 180px;">
+        <md-select-option value="">
+          <div slot="headline">All Types</div>
+        </md-select-option>
+        {% for ct in content_types %}
+        <md-select-option value="{{ ct }}" {% if ct == content_type %}selected{% endif %}>
+          <div slot="headline">{{ ct }}</div>
+        </md-select-option>
+        {% endfor %}
+      </md-outlined-select>
+
+      <!-- Action Buttons -->
+      <div style="display: flex; gap: 8px;">
+        <md-filled-button type="submit">
+          <span slot="icon" class="material-symbols-outlined">search</span>
+          Filter
+        </md-filled-button>
+        
+        <md-outlined-button type="button" onclick="clearFilters()">
+          <span slot="icon" class="material-symbols-outlined">clear</span>
+          Clear
+        </md-outlined-button>
+      </div>
+    </form>
+  </div>
+</md-elevated-card>
+
+<!-- Results Summary -->
+{% if page_obj.paginator.count > 0 %}
+<div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+  <p class="md-typescale-body-medium" style="color: var(--md-sys-color-on-surface-variant); margin: 0;">
+    Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }} documents
+  </p>
+  
+  <!-- View Toggle -->
+  <div style="display: flex; gap: 8px; align-items: center;">
+    <span class="md-typescale-body-small" style="color: var(--md-sys-color-on-surface-variant);">View:</span>
+    <md-icon-button id="list-view" onclick="toggleView('list')" class="view-toggle active">
+      <span class="material-symbols-outlined">view_list</span>
+    </md-icon-button>
+    <md-icon-button id="card-view" onclick="toggleView('card')" class="view-toggle">
+      <span class="material-symbols-outlined">view_module</span>
+    </md-icon-button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Document List -->
+{% if page_obj %}
+<div id="documents-container" class="list-view">
+  {% for source in page_obj %}
+  <md-elevated-card class="document-item" style="margin-bottom: 16px;">
+    <div slot="content">
+      <div class="document-header">
+        <div class="document-info">
+          <h3 class="md-typescale-title-medium" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined" style="font-size: 1.2rem;">description</span>
+            {{ source.file_name }}
+          </h3>
+          <p class="md-typescale-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">
+            {{ source.file_path }}
+          </p>
+        </div>
+        
+        <div class="document-actions">
+          <md-text-button href="{% url 'rag:document_detail' source.source_id %}">
+            <span slot="icon" class="material-symbols-outlined">visibility</span>
+            View Details
+          </md-text-button>
+        </div>
+      </div>
+
+      <div class="document-meta">
+        <div class="meta-chips">
+          <md-assist-chip>
+            <span slot="icon" class="material-symbols-outlined">category</span>
+            {{ source.product_type }}
+          </md-assist-chip>
+          
+          <md-assist-chip>
+            <span slot="icon" class="material-symbols-outlined">label</span>
+            {{ source.content_type }}
+          </md-assist-chip>
+          
+          <md-assist-chip>
+            <span slot="icon" class="material-symbols-outlined">article</span>
+            {{ source.sections.count }} sections
+          </md-assist-chip>
+          
+          {% if source.sections.count > 0 %}
+          <md-assist-chip>
+            <span slot="icon" class="material-symbols-outlined">psychology</span>
+            {{ source.sections.filter.count }} with embeddings
+          </md-assist-chip>
+          {% endif %}
+        </div>
+        
+        <div class="document-date">
+          <span class="material-symbols-outlined" style="font-size: 1rem; margin-right: 4px;">schedule</span>
+          <span class="md-typescale-body-small">
+            Modified {{ source.last_modified|date:"M d, Y" }} at {{ source.last_modified|date:"H:i" }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </md-elevated-card>
+  {% empty %}
+  <div class="empty-state">
+    <span class="material-symbols-outlined" style="font-size: 64px; color: var(--md-sys-color-on-surface-variant);">search_off</span>
+    <h3 class="md-typescale-headline-small" style="margin: 16px 0 8px 0; color: var(--md-sys-color-on-surface-variant);">
+      No documents found
+    </h3>
+    <p class="md-typescale-body-medium" style="color: var(--md-sys-color-on-surface-variant); margin: 0;">
+      No documents found matching your criteria
+    </p>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div class="pagination-container">
+  <div class="pagination">
+    {% if page_obj.has_previous %}
+      <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if product_type %}product_type={{ product_type }}&{% endif %}{% if content_type %}content_type={{ content_type }}&{% endif %}page={{ page_obj.previous_page_number }}">
+        <span slot="icon" class="material-symbols-outlined">chevron_left</span>
+        Previous
+      </md-outlined-button>
+    {% endif %}
+    
+    <div class="pagination-info">
+      <span class="md-typescale-body-medium">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      </span>
+    </div>
+    
+    {% if page_obj.has_next %}
+      <md-outlined-button href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if product_type %}product_type={{ product_type }}&{% endif %}{% if content_type %}content_type={{ content_type }}&{% endif %}page={{ page_obj.next_page_number }}">
+        Next
+        <span slot="icon" class="material-symbols-outlined">chevron_right</span>
+      </md-outlined-button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<style>
+.document-item {
+  --md-elevated-card-container-color: var(--md-sys-color-surface-container-low);
+  transition: all 0.2s ease;
+}
+
+.document-item:hover {
+  --md-elevated-card-container-elevation: var(--md-sys-elevation-level2);
+}
+
+.document-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 16px;
+}
+
+.document-info {
+  flex: 1;
+}
+
+.document-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.meta-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.document-date {
+  display: flex;
+  align-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 64px 16px;
+}
+
+.pagination-container {
+  margin-top: 32px;
+  display: flex;
+  justify-content: center;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pagination-info {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.view-toggle {
+  --md-icon-button-state-layer-color: var(--md-sys-color-on-surface-variant);
+}
+
+.view-toggle.active {
+  --md-icon-button-icon-color: var(--md-sys-color-primary);
+  --md-icon-button-state-layer-color: var(--md-sys-color-primary);
+}
+
+/* Card view styles */
+.card-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 16px;
+}
+
+.card-view .document-header {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.card-view .document-actions {
+  margin-top: 8px;
+}
+
+@media (max-width: 768px) {
+  .document-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .document-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .card-view {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+
+<script>
+function clearFilters() {
+  window.location.href = '{% url "rag:document_browser" %}';
+}
+
+function toggleView(viewType) {
+  const container = document.getElementById('documents-container');
+  const listBtn = document.getElementById('list-view');
+  const cardBtn = document.getElementById('card-view');
+  
+  if (viewType === 'card') {
+    container.className = 'card-view';
+    listBtn.classList.remove('active');
+    cardBtn.classList.add('active');
+  } else {
+    container.className = 'list-view';
+    listBtn.classList.add('active');
+    cardBtn.classList.remove('active');
+  }
+  
+  // Save preference
+  localStorage.setItem('documentViewType', viewType);
+}
+
+// Restore saved view preference
+document.addEventListener('DOMContentLoaded', function() {
+  const savedView = localStorage.getItem('documentViewType');
+  if (savedView === 'card') {
+    toggleView('card');
+  }
+});
+</script>
+
+{% endblock %}

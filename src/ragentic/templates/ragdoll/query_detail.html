@@ -1,0 +1,471 @@
+{% extends 'index.html' %}
+{% load static %}
+{% load humanize %}
+{% load rag_filters %}
+
+{% block title %}Query Details - OpenShift RAG Demo{% endblock %}
+
+{% block main %}
+<div style="display: flex; align-items: center; margin-bottom: 24px;">
+  <md-outlined-button href="{% url 'rag:query_history' %}" style="margin-right: 16px;">
+    <span slot="icon" class="material-symbols-outlined">arrow_back</span>
+    Back to History
+  </md-outlined-button>
+  
+  <h1 class="page-title" style="margin: 0; flex: 1;">
+    <span class="material-symbols-outlined">quiz</span>
+    Query Details
+  </h1>
+</div>
+
+<!-- Query Information -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <!-- Query Header -->
+    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
+      <div style="flex: 1;">
+        <h2 class="md-typescale-headline-small" style="margin: 0 0 8px 0; display: flex; align-items: center; gap: 8px;">
+          <span class="material-symbols-outlined" style="color: var(--md-sys-color-primary);">help</span>
+          Question
+        </h2>
+        <md-outlined-card style="padding: 16px; background: var(--md-sys-color-surface-container-low);">
+          <p class="md-typescale-body-large" style="margin: 0; line-height: 1.5;">
+            {{ query_log.query_text }}
+          </p>
+        </md-outlined-card>
+      </div>
+    </div>
+
+    <!-- Query Metadata -->
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">schedule</span>
+        {{ query_log.created_at|date:"M d, Y H:i" }}
+      </md-assist-chip>
+      
+      {% if query_log.response_time %}
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">speed</span>
+        {{ query_log.response_time|floatformat:3 }}s response time
+      </md-assist-chip>
+      {% endif %}
+      
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">fingerprint</span>
+        ID: {{ query_log.query_id|slice:":8" }}
+      </md-assist-chip>
+      
+      {% if query_log.session_id %}
+      <md-assist-chip>
+        <span slot="icon" class="material-symbols-outlined">person</span>
+        Session: {{ query_log.session_id|slice:":8" }}
+      </md-assist-chip>
+      {% endif %}
+    </div>
+  </div>
+</md-elevated-card>
+
+<!-- Response -->
+<md-elevated-card style="margin-bottom: 24px;">
+  <div slot="content">
+    <h2 class="md-typescale-headline-small" style="margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+      <span class="material-symbols-outlined" style="color: var(--md-sys-color-tertiary);">psychology</span>
+      Generated Response
+    </h2>
+    
+    <md-outlined-card style="padding: 20px; background: var(--md-sys-color-tertiary-container);">
+      <div class="md-typescale-body-medium" style="line-height: 1.6; color: var(--md-sys-color-on-tertiary-container);">
+        {{ query_log.response_text|linebreaks }}
+      </div>
+    </md-outlined-card>
+    
+    <!-- Response Actions -->
+    <div style="display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end;">
+      <md-text-button onclick="copyResponse()">
+        <span slot="icon" class="material-symbols-outlined">content_copy</span>
+        Copy Response
+      </md-text-button>
+      
+      <md-text-button onclick="shareQuery()">
+        <span slot="icon" class="material-symbols-outlined">share</span>
+        Share Query
+      </md-text-button>
+      
+      <md-text-button onclick="rerunQuery()">
+        <span slot="icon" class="material-symbols-outlined">refresh</span>
+        Re-run Query
+      </md-text-button>
+    </div>
+  </div>
+</md-elevated-card>
+
+<!-- Retrieved Sections -->
+{% if results %}
+<md-elevated-card>
+  <div slot="content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h2 class="md-typescale-headline-small" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+        <span class="material-symbols-outlined" style="color: var(--md-sys-color-secondary);">library_books</span>
+        Retrieved Sections ({{ results|length }})
+      </h2>
+      
+      <div style="display: flex; gap: 8px;">
+        <md-text-button onclick="exportResults()">
+          <span slot="icon" class="material-symbols-outlined">download</span>
+          Export
+        </md-text-button>
+        
+        <md-text-button onclick="analyzeResults()">
+          <span slot="icon" class="material-symbols-outlined">analytics</span>
+          Analyze
+        </md-text-button>
+      </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="results-table">
+      <div class="table-header">
+        <div class="col-rank">Rank</div>
+        <div class="col-section">Section Title</div>
+        <div class="col-product">Product</div>
+        <div class="col-similarity">Similarity</div>
+        <div class="col-used">Used in Response</div>
+        <div class="col-actions">Actions</div>
+      </div>
+      
+      {% for result in results %}
+      <div class="table-row" data-section-id="{{ result.section.section_id }}">
+        <div class="col-rank">
+          <md-assist-chip class="rank-chip rank-{{ result.rank }}">
+            #{{ result.rank }}
+          </md-assist-chip>
+        </div>
+        
+        <div class="col-section">
+          <div class="section-info">
+            <h4 class="md-typescale-title-small" style="margin: 0 0 4px 0;">
+              {{ result.section.title }}
+            </h4>
+            <p class="md-typescale-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">
+              {{ result.section.source.file_path|slice:":50" }}{% if result.section.source.file_path|length > 50 %}...{% endif %}
+            </p>
+          </div>
+        </div>
+        
+        <div class="col-product">
+          <md-assist-chip>
+            <span slot="icon" class="material-symbols-outlined">category</span>
+            {{ result.section.source.product_type }}
+          </md-assist-chip>
+        </div>
+        
+        <div class="col-similarity">
+          <div class="similarity-display">
+            <div class="similarity-score">{{ result.similarity_score|floatformat:3 }}</div>
+            <div class="similarity-bar">
+              <div class="similarity-fill" style="width: {{ result.similarity_score|floatformat:0 }}%"></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="col-used">
+          {% if result.used_in_response %}
+          <md-assist-chip class="status-used">
+            <span slot="icon" class="material-symbols-outlined">check</span>
+            Yes
+          </md-assist-chip>
+          {% else %}
+          <md-assist-chip class="status-unused">
+            <span slot="icon" class="material-symbols-outlined">close</span>
+            No
+          </md-assist-chip>
+          {% endif %}
+        </div>
+        
+        <div class="col-actions">
+          <md-icon-button onclick="viewSection('{{ result.section.section_id }}')" title="View section">
+            <span class="material-symbols-outlined">visibility</span>
+          </md-icon-button>
+          
+          <md-icon-button onclick="viewDocument('{{ result.section.source.source_id }}')" title="View document">
+            <span class="material-symbols-outlined">description</span>
+          </md-icon-button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</md-elevated-card>
+{% else %}
+<md-elevated-card>
+  <div slot="content">
+    <div class="empty-state">
+      <span class="material-symbols-outlined" style="font-size: 48px; color: var(--md-sys-color-on-surface-variant);">search_off</span>
+      <h3 class="md-typescale-headline-small" style="margin: 16px 0 8px 0; color: var(--md-sys-color-on-surface-variant);">
+        No sections retrieved
+      </h3>
+      <p class="md-typescale-body-medium" style="color: var(--md-sys-color-on-surface-variant); margin: 0;">
+        This query did not retrieve any relevant document sections
+      </p>
+    </div>
+  </div>
+</md-elevated-card>
+{% endif %}
+
+<!-- Section Detail Dialog -->
+<md-dialog id="sectionDialog">
+  <div slot="headline">Section Details</div>
+  <div slot="content" id="sectionContent" style="max-height: 60vh; overflow-y: auto;">
+    <!-- Content will be loaded here -->
+  </div>
+  <div slot="actions">
+    <md-text-button onclick="document.getElementById('sectionDialog').close()">
+      Close
+    </md-text-button>
+    <md-filled-button onclick="openDocument()" id="openDocumentBtn" style="display: none;">
+      Open Document
+    </md-filled-button>
+  </div>
+</md-dialog>
+
+<style>
+.results-table {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--md-sys-color-outline-variant);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.table-header,
+.table-row {
+  display: grid;
+  grid-template-columns: 80px 2fr 150px 120px 120px 100px;
+  gap: 16px;
+  padding: 16px;
+  background: var(--md-sys-color-surface);
+  align-items: center;
+}
+
+.table-header {
+  background: var(--md-sys-color-surface-container);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.table-row:hover {
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.rank-chip {
+  --md-assist-chip-container-color: var(--md-sys-color-primary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-primary-container);
+}
+
+.rank-chip.rank-1 {
+  --md-assist-chip-container-color: var(--md-sys-color-tertiary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.section-info h4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.similarity-display {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.similarity-score {
+  font-weight: 500;
+  text-align: center;
+  font-size: 14px;
+}
+
+.similarity-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--md-sys-color-outline-variant);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.similarity-fill {
+  height: 100%;
+  background: var(--md-sys-color-primary);
+  transition: width 0.3s ease;
+}
+
+.status-used {
+  --md-assist-chip-container-color: var(--md-sys-color-tertiary-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.status-unused {
+  --md-assist-chip-container-color: var(--md-sys-color-surface-container);
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-surface-variant);
+}
+
+.col-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 16px;
+}
+
+@media (max-width: 768px) {
+  .table-header,
+  .table-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  
+  .table-header {
+    display: none;
+  }
+  
+  .table-row {
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  
+  .col-rank,
+  .col-section,
+  .col-product,
+  .col-similarity,
+  .col-used,
+  .col-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .col-rank::before { content: "Rank: "; font-weight: 500; }
+  .col-section::before { content: "Section: "; font-weight: 500; }
+  .col-product::before { content: "Product: "; font-weight: 500; }
+  .col-similarity::before { content: "Similarity: "; font-weight: 500; }
+  .col-used::before { content: "Used: "; font-weight: 500; }
+  .col-actions::before { content: "Actions: "; font-weight: 500; }
+}
+</style>
+
+<script>
+let currentSectionId = null;
+
+function viewSection(sectionId) {
+  currentSectionId = sectionId;
+  
+  fetch(`/rag/sections/${sectionId}/`)
+    .then(response => response.json())
+    .then(data => {
+      const content = document.getElementById('sectionContent');
+      content.innerHTML = `
+        <div style="margin-bottom: 16px;">
+          <h3 class="md-typescale-title-large">${data.title}</h3>
+          <div class="md-typescale-body-small" style="color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">
+            ${data.source_path}
+          </div>
+        </div>
+        
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <md-assist-chip>Level: H${data.heading_level}</md-assist-chip>
+          <md-assist-chip>Words: ${data.word_count}</md-assist-chip>
+          <md-assist-chip>Product: ${data.product_type}</md-assist-chip>
+        </div>
+        
+        <div class="md-typescale-body-medium" style="white-space: pre-wrap; line-height: 1.6; max-height: 400px; overflow-y: auto;">
+          ${data.content}
+        </div>
+      `;
+      
+      document.getElementById('openDocumentBtn').style.display = 'inline-flex';
+      document.getElementById('sectionDialog').show();
+    })
+    .catch(error => {
+      console.error('Error loading section:', error);
+      showMessage('Failed to load section details', 'error');
+    });
+}
+
+function viewDocument(sourceId) {
+  window.open(`{% url 'rag:document_detail' '00000000-0000-0000-0000-000000000000' %}`.replace('00000000-0000-0000-0000-000000000000', sourceId), '_blank');
+}
+
+function openDocument() {
+  if (currentSectionId) {
+    // Get the source ID from the section and open document
+    const row = document.querySelector(`[data-section-id="${currentSectionId}"]`);
+    if (row) {
+      // Extract source ID logic here
+      console.log('Opening document for section:', currentSectionId);
+    }
+  }
+}
+
+function copyResponse() {
+  const responseText = `{{ query_log.response_text|escapejs }}`;
+  navigator.clipboard.writeText(responseText).then(() => {
+    showMessage('Response copied to clipboard', 'success');
+  }).catch(() => {
+    showMessage('Failed to copy response', 'error');
+  });
+}
+
+function shareQuery() {
+  const queryUrl = window.location.href;
+  navigator.clipboard.writeText(queryUrl).then(() => {
+    showMessage('Query URL copied to clipboard', 'success');
+  }).catch(() => {
+    showMessage('Failed to copy URL', 'error');
+  });
+}
+
+function rerunQuery() {
+  const queryText = `{{ query_log.query_text|escapejs }}`;
+  const queryUrl = `{% url 'rag:query_interface' %}?q=${encodeURIComponent(queryText)}`;
+  window.open(queryUrl, '_blank');
+}
+
+function exportResults() {
+  const queryId = '{{ query_log.query_id }}';
+  window.open(`/rag/queries/${queryId}/export/`, '_blank');
+}
+
+function analyzeResults() {
+  // Implement results analysis
+  console.log('Analyzing results for query:', '{{ query_log.query_id }}');
+}
+
+function showMessage(message, type) {
+  // Create a simple toast message
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    background: var(--md-sys-color-${type === 'error' ? 'error' : 'tertiary'}-container);
+    color: var(--md-sys-color-on-${type === 'error' ? 'error' : 'tertiary'}-container);
+    border-radius: 8px;
+    z-index: 1000;
+    box-shadow: var(--md-sys-elevation-level3);
+  `;
+  toast.textContent = message;
+  
+  document.body.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
+</script>
+
+{% endblock %}

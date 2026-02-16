@@ -1,0 +1,66 @@
+<!-- templates/rag/partials/job_started_mdc.html - Job started notification -->
+<div class="job-status running">
+    <div style="display: flex; align-items: center; margin-bottom: 12px;">
+        <div class="mdc-circular-progress mdc-circular-progress--small mdc-circular-progress--indeterminate" style="margin-right: 12px;">
+            <div class="mdc-circular-progress__indeterminate-container">
+                <div class="mdc-circular-progress__spinner-layer">
+                    <div class="mdc-circular-progress__circle-clipper mdc-circular-progress__circle-left">
+                        <svg class="mdc-circular-progress__indeterminate-circle-graphic" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="8.5" stroke-dasharray="53.407" stroke-dashoffset="26.704" stroke-width="2.5"/>
+                        </svg>
+                    </div>
+                    <div class="mdc-circular-progress__gap-patch">
+                        <svg class="mdc-circular-progress__indeterminate-circle-graphic" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="8.5" stroke-dasharray="53.407" stroke-dashoffset="26.704" stroke-width="2.5"/>
+                        </svg>
+                    </div>
+                    <div class="mdc-circular-progress__circle-clipper mdc-circular-progress__circle-right">
+                        <svg class="mdc-circular-progress__indeterminate-circle-graphic" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="8.5" stroke-dasharray="53.407" stroke-dashoffset="26.704" stroke-width="2.5"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div>
+            <h3 class="mdc-typography--headline6" style="margin: 0; color: #1976d2;">
+                {{ job_type }} Started
+            </h3>
+        </div>
+    </div>
+    
+    <div class="mdc-typography--body2" style="color: rgba(0,0,0,0.7);">
+        {{ message }}
+    </div>
+    
+    <div class="mdc-typography--caption" style="margin-top: 8px; color: rgba(0,0,0,0.6);">
+        <strong>Task ID:</strong> {{ task_id }}
+    </div>
+    
+    <!-- Auto-refresh status -->
+    <div id="jobStatus_{{ task_id }}" hx-get="{% url 'rag:get_job_status' task_id %}" 
+         hx-trigger="every 2s" 
+         hx-swap="innerHTML"
+         style="margin-top: 16px;">
+        <div class="mdc-chip">
+            <div class="mdc-chip__text">
+                <i class="material-icons" style="font-size: 14px; margin-right: 4px;">schedule</i>
+                Checking status...
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initialize the circular progress
+    document.addEventListener('DOMContentLoaded', function() {
+        const progress = document.querySelector('.mdc-circular-progress');
+        if (progress) {
+            new mdc.circularProgress.MDCCircularProgress(progress);
+        }
+    });
+    
+    // Start polling for status updates
+    startJobStatusPolling('{{ task_id }}');
+</script>
